@@ -224,7 +224,7 @@ function ProductInformation({ product, relatedProducts, catalogReturn }) {
       {relatedProducts.length > 0 && (
         <section className="home-section" aria-labelledby="related-products-heading">
           <div className="section-heading">
-            <h2 id="related-products-heading">Related products</h2>
+            <h2 id="related-products-heading">{available ? 'Related products' : 'In-stock alternatives'}</h2>
           </div>
           <ProductGrid products={relatedProducts} linkState={{ catalogReturn }} />
         </section>

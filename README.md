@@ -111,6 +111,8 @@ Open [Buyora](http://127.0.0.1:5173). The API health check is at [port 5000](htt
 
 Use **Add to cart** on an in-stock product card to keep browsing without leaving the catalog. Signed-in shoppers can follow a sold-out product with **Notify me when in stock**. Their wishlist shows followed products, and the wishlist icon counts products that are currently back in stock.
 
+Product pages show up to four in-stock products from the same category, with the closest name and description matches first. Sold-out products show these under **In-stock alternatives**.
+
 Customers can correct the recipient, address, phone number, or delivery instructions on an unpaid pending order. Admin confirmation locks those details.
 
 ## Use the admin dashboard

@@ -10,6 +10,66 @@ const productSorts = {
   'price-desc': { price: -1, _id: -1 },
 }
 
+const relatedProductLimit = 4
+const commonWords = new Set(
+  'a an and are as at be by for from has have in is it of on or that the this to use with you your'.split(' '),
+)
+
+function productWords(text) {
+  if (typeof text !== 'string') return new Set()
+  const words = text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? []
+  return new Set(words.filter((word) => word.length > 1 && /\p{L}/u.test(word) && !commonWords.has(word)))
+}
+
+function productTerms({ name, description }) {
+  return { name: productWords(name), description: productWords(description) }
+}
+
+function matchScore(source, candidate) {
+  let score = 0
+  for (const word of source.name) {
+    if (candidate.name.has(word)) score += 4
+    else if (candidate.description.has(word)) score += 2
+  }
+  for (const word of candidate.name) {
+    if (!source.name.has(word) && source.description.has(word)) score += 2
+  }
+
+  // Description overlap breaks close matches without letting long descriptions outweigh name matches.
+  let descriptionMatches = 0
+  for (const word of source.description) {
+    if (candidate.description.has(word)) descriptionMatches += 1
+  }
+  return score + descriptionMatches / Math.max(1, source.description.size, candidate.description.size)
+}
+
+async function findRelatedProducts(product) {
+  if (!product.category) return []
+
+  const filters = { ...activeProducts, category: product.category._id, stock: { $gt: 0 } }
+  const source = productTerms(product)
+  const candidates = Product.find({ ...filters, _id: { $ne: product._id } })
+    .select('name description').sort(productSorts.newest).lean().cursor()
+  const matches = []
+  try {
+    for await (const candidate of candidates) {
+      const score = matchScore(source, productTerms(candidate))
+      // Candidates arrive newest first, so equal scores keep their existing order.
+      const position = matches.findIndex((match) => score > match.score)
+      if (position === -1 && matches.length === relatedProductLimit) continue
+      matches.splice(position === -1 ? matches.length : position, 0, { id: candidate._id, score })
+      if (matches.length > relatedProductLimit) matches.pop()
+    }
+  } finally {
+    await candidates.close()
+  }
+
+  if (!matches.length) return []
+  const products = await Product.find({ ...filters, _id: { $in: matches.map(({ id }) => id) } }).lean()
+  const byId = new Map(products.map((item) => [String(item._id), { ...item, category: product.category }]))
+  return matches.map(({ id }) => byId.get(String(id))).filter(Boolean)
+}
+
 async function reviewRatings(productIds) {
   if (!productIds.length) return new Map()
   const ratings = await ProductReview.aggregate([
@@ -145,19 +205,7 @@ export async function getProduct(request, response) {
     return response.status(404).json({ message: 'Product not found.' })
   }
 
-  const relatedProducts = product.category
-    ? await Product.find({
-      ...activeProducts,
-      category: product.category._id,
-      _id: { $ne: product._id },
-      stock: { $gt: 0 },
-    })
-      .populate('category', 'name slug')
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(4)
-      .lean()
-    : []
-
+  const relatedProducts = await findRelatedProducts(product)
   const [ratedProduct, ...ratedRelated] = await ratedProducts([product, ...relatedProducts])
   response.json({ product: ratedProduct, relatedProducts: ratedRelated })
 }
