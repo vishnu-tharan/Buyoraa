@@ -27,29 +27,35 @@ function productWords(text) {
 
 async function findSearchSuggestion(search, filters) {
   const words = normalizedWords(search)
-  const length = Array.from(words.join('')).length
+  const joinedSearch = words.join('')
+  const length = Array.from(joinedSearch).length
   if (length < 4 || !words.some((word) => /\p{L}/u.test(word))) return undefined
 
   const normalized = words.join(' ')
   const candidates = Product.find(filters).select('name').sort(productSorts.newest).lean().cursor()
   const maxEdits = length < 8 ? 1 : 2
+  const minWords = Math.max(1, words.length - maxEdits)
+  const maxWords = words.length + maxEdits
   let bestDistance = maxEdits + 1
   let suggestion
   try {
     for await (const { name } of candidates) {
       if (typeof name !== 'string') continue
       const parts = [...name.matchAll(wordPattern)]
-      for (let start = 0; start + words.length <= parts.length; start += 1) {
-        const last = parts[start + words.length - 1]
-        // Use the exact phrase from the catalog so clicking it works with normal name search.
-        const phrase = name.slice(parts[start].index, last.index + last[0].length)
-        if (phrase.length > 100 || phrase === search) continue
-        const candidate = normalizedWords(phrase).join(' ')
-        const distance = limitedEditDistance(normalized, candidate, bestDistance - 1)
-        if (distance >= bestDistance) continue
-        if (distance === 0) return phrase
-        bestDistance = distance
-        suggestion = phrase
+      for (let start = 0; start + minWords <= parts.length; start += 1) {
+        for (let count = minWords; count <= maxWords && start + count <= parts.length; count += 1) {
+          const last = parts[start + count - 1]
+          // Keep the catalog's spelling and spacing so the normal search can find this phrase.
+          const phrase = name.slice(parts[start].index, last.index + last[0].length)
+          if (phrase.length > 100 || phrase === search) continue
+          const candidate = normalizedWords(phrase)
+          if (candidate.join('') === joinedSearch) return phrase
+
+          const distance = limitedEditDistance(normalized, candidate.join(' '), bestDistance - 1)
+          if (distance >= bestDistance) continue
+          bestDistance = distance
+          suggestion = phrase
+        }
       }
     }
     return suggestion
