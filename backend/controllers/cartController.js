@@ -28,11 +28,12 @@ export function validateCartItems(items) {
   return { items: normalizedItems }
 }
 
-async function calculateDiscount(code, subtotal, session) {
+async function calculateDiscount(code, subtotal, session, hasAvailable) {
   if (!code) return { discountAmount: 0 }
   const discount = await DiscountCode.findOne({ code, active: true, expiresAt: { $gte: new Date() } })
     .select('amount minimumSubtotal').session(session).lean()
   if (!discount) return { discountAmount: 0, discountError: 'That discount code is invalid, expired, or disabled.' }
+  if (!hasAvailable) return { discountAmount: 0 }
   if (subtotal < discount.minimumSubtotal) {
     const minimum = (discount.minimumSubtotal / 100).toFixed(2)
     return { discountAmount: 0, discountError: `Your item subtotal must be at least LKR ${minimum} to use this code.` }
@@ -54,9 +55,10 @@ export async function calculateCart(items, session = null, code = '') {
     return { productId, quantity, product, available, lineTotal: available ? product.price * quantity : 0 }
   })
 
+  const hasAvailable = lines.some((line) => line.available)
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0)
-  const shippingFee = lines.some((line) => line.available) ? deliveryFee : 0
-  const discount = await calculateDiscount(code, subtotal, session)
+  const shippingFee = hasAvailable ? deliveryFee : 0
+  const discount = await calculateDiscount(code, subtotal, session, hasAvailable)
   const totalAmount = subtotal - discount.discountAmount + shippingFee
 
   return {

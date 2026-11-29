@@ -19,8 +19,10 @@ function SignedInWishlist({ children }) {
   const lastPath = useRef(pathname)
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
-  const products = (data ?? previousData)?.products
-  const stockAlerts = (data ?? previousData)?.stockAlerts ?? []
+  const loaded = data ?? previousData
+  const products = loaded?.products
+  const stockAlerts = loaded?.stockAlerts ?? []
+  const initialLoading = loading && !loaded
 
   useEffect(() => {
     if (lastPath.current === pathname) return
@@ -48,7 +50,7 @@ function SignedInWishlist({ children }) {
 
   return (
     <WishlistContext.Provider value={{
-      products, stockAlerts, loading, error, retry, saving,
+      products, stockAlerts, loading: initialLoading, error, retry, saving,
       changeSaved: (productId, saved) => changeItem(`/wishlist/${productId}`, saved),
       changeAlert: (productId, saved) => changeItem(`/wishlist/stock-alerts/${productId}`, saved),
     }}>{children}</WishlistContext.Provider>
@@ -92,7 +94,7 @@ export function StockAlertToggle({ product, removeOnly = false }) {
         <Bell size={16} aria-hidden="true" />
         {wishlist.error ? 'Retry stock alerts' : following ? 'Remove stock alert' : 'Notify me when in stock'}
       </button>
-      {notice && <p className="text-sm" role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+      {notice && <p className={notice.error ? 'form-error mt-2' : 'mt-2 text-sm'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
     </div>
   )
 }
@@ -201,7 +203,7 @@ function ProductCard({ product, linkState }) {
           <ShoppingBag size={16} aria-hidden="true" />
           {adding ? 'Adding…' : 'Add to cart'}
         </button>
-        {notice && <p className="text-sm" role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+        {notice && <p className={notice.error ? 'form-error text-sm' : 'text-sm'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
       </div>
     </div>
   )

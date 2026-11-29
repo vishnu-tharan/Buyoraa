@@ -138,10 +138,11 @@ export async function adminSalesReport(request, response) {
       ],
       topProducts: [
         { $match: paidInRange },
+        { $sort: { createdAt: -1, _id: -1 } },
         { $unwind: '$orderItems' },
         { $group: {
           _id: '$orderItems.product',
-          name: { $max: '$orderItems.name' },
+          name: { $first: '$orderItems.name' },
           units: { $sum: '$orderItems.quantity' },
         } },
         { $sort: { units: -1, name: 1, _id: 1 } },

@@ -26,7 +26,9 @@ export function AdminProducts() {
   const category = params.get('category') ?? ''
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
-  const displayedNotice = notice ?? (state?.message ? { message: state.message } : null)
+  const viewKey = params.toString()
+  const activeNotice = notice?.viewKey === viewKey ? notice : null
+  const displayedNotice = activeNotice ?? (state?.message ? { message: state.message } : null)
 
   function productView(showArchived) {
     const nextParams = new URLSearchParams(params)
@@ -53,10 +55,10 @@ export function AdminProducts() {
 
     try {
       await api.delete(`/admin/products/${product._id}`)
-      setNotice({ message: 'Product archived. You can restore it from the Archived view.' })
+      setNotice({ viewKey, message: 'Product archived. You can restore it from the Archived view.' })
       retry()
     } catch (requestError) {
-      setNotice({ error: true, message: errorMessage(requestError, 'We couldn’t archive the product.') })
+      setNotice({ viewKey, error: true, message: errorMessage(requestError, 'We couldn’t archive the product.') })
     } finally {
       setRemoving(false)
     }

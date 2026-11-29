@@ -71,9 +71,14 @@ function RecentProducts({ productIds }) {
   )
 }
 
+function RecentProductsSection() {
+  const [productIds] = useState(readRecentProducts)
+  if (!productIds.length) return null
+  return <RecentProducts productIds={productIds} />
+}
+
 export default function Home() {
   const { user, loading } = useAuth()
-  const [recentProducts] = useState(readRecentProducts)
 
   return (
     <>
@@ -109,7 +114,7 @@ export default function Home() {
 
       <ProductShelf title="Featured products" endpoint="/products?featured=true" />
       <ProductShelf title="New arrivals" endpoint="/products" emptyMessage="New products will appear here when they’re available." />
-      {user && recentProducts.length > 0 && <RecentProducts productIds={recentProducts} />}
+      {user && <RecentProductsSection key={user.id} />}
 
       {!user && !loading && (
         <section className="store-promo">

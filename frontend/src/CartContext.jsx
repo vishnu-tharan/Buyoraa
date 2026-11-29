@@ -1,7 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext.jsx'
 import { api, cartStoragePrefix } from './api.js'
-import { Loading } from './components/Feedback.jsx'
 
 const CartContext = createContext(null)
 const guestCartKey = `${cartStoragePrefix}guest`
@@ -125,21 +124,26 @@ function AccountCart({ storageKey, guestCart, children }) {
     } else {
       withCartLock(() => {
         if (closed) return
-        const savedGuest = readCart(guestCartKey)
-        const guest = guestCart.current ?? savedGuest
-        const next = structuredClone(currentCart())
-        if (guest.items.length) {
-          const signature = JSON.stringify(savedGuest.items)
-          if (guestCart.current || next.mergedGuest !== signature) mergeItems(next, guest.items)
-          next.mergedGuest = signature
-          storeCart(next)
-          guestCart.current = null
-        } else if (next.mergedGuest) {
-          storeCart(next)
-        } else {
-          setCart(next)
+        try {
+          const savedGuest = readCart(guestCartKey)
+          const guest = guestCart.current ?? savedGuest
+          const next = structuredClone(currentCart())
+          if (guest.items.length) {
+            const signature = JSON.stringify(savedGuest.items)
+            if (guestCart.current || next.mergedGuest !== signature) mergeItems(next, guest.items)
+            next.mergedGuest = signature
+            storeCart(next)
+            guestCart.current = null
+          } else if (next.mergedGuest) {
+            storeCart(next)
+          } else {
+            setCart(next)
+          }
+        } finally {
+          if (!closed) setReady(true)
         }
-        setReady(true)
+      }).catch(() => {
+        if (!closed) setReady(true)
       })
     }
     return () => {
@@ -269,13 +273,12 @@ function AccountCart({ storageKey, guestCart, children }) {
     return { added, adjustments }
   }
 
-  if (!ready) return <Loading label="Preparing your cart…" />
   const { items, pending } = cart
   const count = itemCount(items)
 
   return (
     <CartContext.Provider value={{
-      items, pending, count, addItem, changeQuantity, removeItem, buyAgain, retryPending, dismissPending,
+      items, pending, count, ready, addItem, changeQuantity, removeItem, buyAgain, retryPending, dismissPending,
       checkoutKey: cart.checkoutKey, prepareCheckout, finishCheckout,
     }}>
       {children}

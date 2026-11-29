@@ -8,7 +8,7 @@ import { Loading, PageMessage, Pagination } from '../components/Feedback.jsx'
 import OrderSummary, { DeliveryEstimate, orderPaymentLabel, orderStatusLabels, OrderStatusBadge } from '../components/OrderSummary.jsx'
 import { formatPrice } from '../components/ProductGrid.jsx'
 
-const orderDate = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium' })
+const orderDate = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const deliverySteps = ['pending', 'confirmed', 'shipped', 'delivered']
 
 function OrderProgress({ order }) {
@@ -375,7 +375,11 @@ function OrderPage({ confirmation = false }) {
             ))}
           </ul>
           <h2>Delivery address</h2>
-          {deliveryNotice?.id === id && <p role={deliveryNotice.error ? 'alert' : 'status'}>{deliveryNotice.message}</p>}
+          {deliveryNotice?.id === id && (
+            <p className={deliveryNotice.error ? 'form-error' : 'text-sm'} role={deliveryNotice.error ? 'alert' : 'status'}>
+              {deliveryNotice.message}
+            </p>
+          )}
           <address className="not-italic text-stone-600">
             {address.name}<br />
             {address.street}<br />

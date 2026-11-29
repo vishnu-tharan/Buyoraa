@@ -162,8 +162,11 @@ export async function placeOrder(request, response) {
       if (previousOrder) return { order: previousOrder }
 
       const quote = await calculateCart(sortedItems, session, code)
+      if (!quote.lines.every((line) => line.available)) return { message: 'Stock has changed. Review the quantities in your cart.' }
       if (quote.discountError) return { message: quote.discountError }
-      if (!Number.isSafeInteger(quote.subtotal)) return { message: 'The cart total is too large. Reduce the quantities and try again.' }
+      if (!Number.isSafeInteger(quote.subtotal) || !Number.isSafeInteger(quote.totalAmount)) {
+        return { message: 'The cart total is too large. Reduce the quantities and try again.' }
+      }
       if (!quote.canCheckout) return { message: 'Stock has changed. Review the quantities in your cart.' }
       if (quote.totalAmount !== expectedTotal) return { message: 'The total has changed. Review the updated price before placing your order.' }
 

@@ -136,14 +136,14 @@ function WaitingItems({ items }) {
 }
 
 export default function Cart() {
-  const { items, count, pending, retryPending } = useCart()
+  const { items, count, pending, ready, retryPending } = useCart()
   const { loading, sessionError } = useAuth()
   const [mergeMessage, setMergeMessage] = useState('')
   async function addWaitingItems() {
     const added = await retryPending()
     setMergeMessage(added ? `Added ${added} ${added === 1 ? 'unit' : 'units'} to your cart.` : 'Your cart is still at its limit. Remove a product or reduce its quantity first.')
   }
-  if (loading) return <Loading label="Checking your cart…" />
+  if (loading || !ready) return <Loading label="Checking your cart…" />
   if (sessionError) return <SessionError />
 
   return (

@@ -16,6 +16,7 @@ export default function Wishlist() {
     setNotice(null)
 
     setPending(true)
+    let addedToCart = false
     try {
       if (moveToCart) {
         const message = await addItem(product, { onlyIfMissing: true })
@@ -23,13 +24,16 @@ export default function Wishlist() {
           setNotice({ error: true, message })
           return
         }
+        addedToCart = true
       }
       await changeSaved(product._id, false)
       setNotice({ message: moveToCart ? 'Moved to your cart.' : 'Removed from your wishlist.' })
     } catch {
-      const message = moveToCart
+      const message = addedToCart
         ? 'The item is in your cart. We couldn’t remove it from your wishlist. Try again.'
-        : 'We couldn’t remove this item. Try again.'
+        : moveToCart
+          ? 'We couldn’t move this item to your cart. Try again.'
+          : 'We couldn’t remove this item. Try again.'
       setNotice({ error: true, message })
     } finally {
       setPending(false)

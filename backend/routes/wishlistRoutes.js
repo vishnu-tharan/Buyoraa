@@ -25,11 +25,6 @@ router.param('productId', (request, response, next, productId) => {
   next()
 })
 
-router.get('/:productId', async (request, response) => {
-  const saved = await Wishlist.exists({ user: request.user.id, products: request.params.productId })
-  response.json({ saved: Boolean(saved) })
-})
-
 async function ensureWishlist(owner) {
   try {
     await Wishlist.updateOne(owner, { $setOnInsert: owner }, { upsert: true, timestamps: false })

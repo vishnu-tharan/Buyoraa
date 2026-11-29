@@ -106,6 +106,8 @@ function BulkConfirmation({ orders, onComplete }) {
 export function AdminOrders() {
   const [params, setParams] = useSearchParams()
   const { data, error, loading, retry } = useApi(`/admin/orders?${params}`)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const search = params.get('q') ?? ''
   const status = params.get('status') ?? ''
   const from = params.get('from') ?? ''
@@ -113,12 +115,42 @@ export function AdminOrders() {
   const exportParams = new URLSearchParams(params)
   exportParams.delete('page')
 
+  async function downloadCsv() {
+    setExporting(true)
+    setExportError('')
+    try {
+      const response = await api.get(`/admin/orders/export?${exportParams}`, { responseType: 'blob', timeout: 30000 })
+      const url = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'buyora-orders.csv'
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (requestError) {
+      let message = errorMessage(requestError, 'We couldn’t download the CSV. Try again.')
+      if (requestError.response?.data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await requestError.response.data.text())
+          if (typeof parsed?.message === 'string') message = parsed.message
+        } catch {
+          // Keep the fallback message when the error body is not JSON.
+        }
+      }
+      setExportError(message)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   function applyFilters(event) {
     event.preventDefault()
     const filters = new URLSearchParams()
     for (const [name, value] of new FormData(event.currentTarget)) {
       if (value.trim()) filters.set(name, value.trim())
     }
+    setExportError('')
     setParams(filters)
   }
 
@@ -126,8 +158,13 @@ export function AdminOrders() {
     <section>
       <div className="page-heading admin-page-heading">
         <h1>Orders</h1>
-        {data && <a className="button button-outline" href={`/api/admin/orders/export?${exportParams}`} download>Download CSV</a>}
+        {data && (
+          <button type="button" className="button button-outline" disabled={exporting} onClick={downloadCsv}>
+            {exporting ? 'Downloading…' : 'Download CSV'}
+          </button>
+        )}
       </div>
+      {exportError && <p className="form-error mb-4" role="alert">{exportError}</p>}
       <form className="admin-search admin-list-filters" aria-label="Order filters" key={JSON.stringify([search, status, from, to])} onSubmit={applyFilters}>
         <label>
           Search orders
@@ -305,7 +342,12 @@ function Refunds({ order, onSaved }) {
 
   async function save(event) {
     event.preventDefault()
-    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const form = new FormData(event.currentTarget)
+    const values = {
+      amount: form.get('amount').trim(),
+      refundedOn: form.get('refundedOn').trim(),
+      reason: form.get('reason').trim(),
+    }
     const details = JSON.stringify(values)
     if (attempt.current?.details !== details) attempt.current = { id: crypto.randomUUID(), details }
     setSaving(true)
@@ -339,7 +381,7 @@ function Refunds({ order, onSaved }) {
         <form onSubmit={save}>
           <p className="mb-2 text-sm">Record money after it has been refunded to the customer.</p>
           <fieldset className="account-form" disabled={saving}>
-            <label>Amount (LKR)<input name="amount" inputMode="decimal" maxLength={17} required /></label>
+            <label>Amount (LKR)<input name="amount" inputMode="decimal" pattern="[0-9]{1,14}(\.[0-9]{1,2})?" maxLength={17} required /></label>
             <label>Refund date (Sri Lanka time)<input name="refundedOn" type="date" required /></label>
             <label className="col-span-full">Reason<textarea name="reason" rows={3} maxLength={500} required /></label>
             {error && <p className="form-error col-span-full" role="alert">{error}</p>}

@@ -45,8 +45,10 @@ export function readSriLankaDate(value) {
 }
 
 export function readRupees(value, maxWholeDigits = 14) {
-  if (typeof value !== 'string' || !/^\d{1,14}(\.\d{1,2})?$/.test(value)) return null
-  const [rupees, cents = ''] = value.split('.')
+  if (typeof value !== 'string') return null
+  const clean = value.trim()
+  if (!/^\d{1,14}(\.\d{1,2})?$/.test(clean)) return null
+  const [rupees, cents = ''] = clean.split('.')
   if (rupees.length > maxWholeDigits) return null
   const amount = Number(rupees) * 100 + Number(cents.padEnd(2, '0'))
   return Number.isSafeInteger(amount) ? amount : null

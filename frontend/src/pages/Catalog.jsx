@@ -251,8 +251,12 @@ function ProductActions({ product, catalogReturn }) {
   const [notice, setNotice] = useState(null)
 
   async function addToCart() {
-    const message = await addItem(product)
-    setNotice(message ? { message, error: true } : { message: 'Added to your cart.' })
+    try {
+      const message = await addItem(product)
+      setNotice(message ? { message, error: true } : { message: 'Added to your cart.' })
+    } catch {
+      setNotice({ message: 'We couldn’t update your cart. Try again.', error: true })
+    }
   }
 
   if (sessionError) return <SessionError />
@@ -276,7 +280,7 @@ function ProductActions({ product, catalogReturn }) {
   )
 }
 
-const reviewDate = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium' })
+const reviewDate = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 
 function ProductReviews({ product }) {
   const { user } = useAuth()
@@ -302,7 +306,9 @@ function ProductReviews({ product }) {
       {notice && <p className="mt-3 text-sm" role="status">{notice}</p>}
       {loading && <Loading label="Loading reviews…" />}
       {error && <PageMessage error onRetry={retry}>We couldn’t load reviews.</PageMessage>}
-      {data?.total === 0 && <PageMessage>No customer reviews yet.</PageMessage>}
+      {data && data.reviews.length === 0 && (
+        <PageMessage>{data.total === 0 ? 'No customer reviews yet.' : 'No customer reviews on this page.'}</PageMessage>
+      )}
       {data?.reviews.length > 0 && (
         <ul className="review-list">
           {data.reviews.map(({ _id, stars, comment, createdAt }) => (

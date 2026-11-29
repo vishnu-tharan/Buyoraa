@@ -7,7 +7,7 @@ import { formatPrice } from '../components/ProductGrid.jsx'
 import { AccountLink } from '../components/StoreLayout.jsx'
 import { AdminOrdersTable } from './AdminOrders.jsx'
 
-const dateFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium' })
+const dateFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const salesDayFormat = new Intl.DateTimeFormat('en-LK', { weekday: 'short', timeZone: 'Asia/Colombo' })
 const expiryFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const compactSales = new Intl.NumberFormat('en-LK', { notation: 'compact', maximumFractionDigits: 1 })
@@ -162,7 +162,7 @@ function DeliverySettings() {
       <p>Set the number of calendar days after ordering to show at checkout.</p>
       {loading && <Loading label="Loading delivery estimate…" />}
       {error && <PageMessage error onRetry={retry}>We couldn’t load the delivery estimate.</PageMessage>}
-      {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+      {notice && <p className={notice.error ? 'form-error' : 'text-sm'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
       {data && (
         <form className="admin-search" onSubmit={save}>
           <label>Minimum days<input type="number" name="minDays" min="1" max="60" defaultValue={estimate?.minDays} disabled={saving} required /></label>
@@ -265,7 +265,13 @@ export function AdminDiscounts() {
   async function create(event) {
     event.preventDefault()
     const form = event.currentTarget
-    const values = Object.fromEntries(new FormData(form))
+    const fields = new FormData(form)
+    const values = {
+      code: fields.get('code').trim(),
+      amount: fields.get('amount').trim(),
+      minimumSubtotal: fields.get('minimumSubtotal').trim(),
+      expiry: fields.get('expiry').trim(),
+    }
     setSaving(true)
     setNotice(null)
     try {
@@ -303,8 +309,8 @@ export function AdminDiscounts() {
         <h2>Create a discount code</h2>
         <fieldset className="account-form" disabled={saving}>
           <label>Code<input name="code" minLength={3} maxLength={24} required /></label>
-          <label>Discount (LKR)<input name="amount" inputMode="decimal" placeholder="500.00" maxLength={13} required /></label>
-          <label>Minimum item subtotal (LKR)<input name="minimumSubtotal" inputMode="decimal" defaultValue="0" maxLength={13} required /></label>
+          <label>Discount (LKR)<input name="amount" inputMode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" placeholder="500.00" maxLength={13} required /></label>
+          <label>Minimum item subtotal (LKR)<input name="minimumSubtotal" inputMode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" defaultValue="0" maxLength={13} required /></label>
           <label>Expiry date (Sri Lanka time)<input name="expiry" type="date" required /></label>
           <button type="submit" className="button button-red">Create code</button>
         </fieldset>

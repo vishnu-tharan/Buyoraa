@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import Category from '../models/Category.js'
 import Order from '../models/Order.js'
 import Product, { activeProducts, ProductReview } from '../models/Product.js'
-import { escapeSearch, limitedEditDistance, readPage } from '../utils/query.js'
+import { escapeSearch, limitedEditDistance, readPage, readRupees } from '../utils/query.js'
 
 const productSorts = {
   newest: { createdAt: -1, _id: -1 },
@@ -127,14 +127,6 @@ async function ratedProducts(products) {
   return products.map((product) => ({ ...product, rating: ratings.get(String(product._id)) ?? null }))
 }
 
-function priceInCents(value) {
-  if (typeof value !== 'string' || !/^\d{1,14}(\.\d{1,2})?$/.test(value)) return NaN
-
-  const [rupees, cents = ''] = value.split('.')
-  const amount = Number(rupees) * 100 + Number(cents.padEnd(2, '0'))
-  return Number.isSafeInteger(amount) ? amount : NaN
-}
-
 export async function listCategories(request, response) {
   const categories = await Category.find().sort({ name: 1, _id: 1 })
   response.json({ categories })
@@ -165,10 +157,10 @@ export async function listProducts(request, response) {
   const search = q?.trim() ?? ''
 
   if (minPrice !== undefined || maxPrice !== undefined) {
-    const minimum = minPrice === undefined ? 0 : priceInCents(minPrice)
-    const maximum = maxPrice === undefined ? Number.MAX_SAFE_INTEGER : priceInCents(maxPrice)
+    const minimum = minPrice === undefined ? 0 : readRupees(minPrice)
+    const maximum = maxPrice === undefined ? Number.MAX_SAFE_INTEGER : readRupees(maxPrice)
 
-    if (Number.isNaN(minimum) || Number.isNaN(maximum) || minimum > maximum) {
+    if (minimum === null || maximum === null || minimum > maximum) {
       return response.status(400).json({ message: 'Enter a valid price range in rupees.' })
     }
 

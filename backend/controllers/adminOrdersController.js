@@ -104,7 +104,11 @@ export async function exportAdminOrders(request, response) {
   if (message) return response.status(400).json({ message })
 
   response.attachment('buyora-orders.csv').type('text/csv; charset=utf-8')
-  await pipeline(Readable.from(orderCsv(filters)), response)
+  try {
+    await pipeline(Readable.from(orderCsv(filters)), response)
+  } catch (error) {
+    if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE' && error.code !== 'ABORT_ERR') throw error
+  }
 }
 
 export async function adminOrder(request, response) {

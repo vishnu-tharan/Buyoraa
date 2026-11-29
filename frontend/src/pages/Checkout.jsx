@@ -161,7 +161,7 @@ function CheckoutForm({ user, legacyKey, onReceipt, onRecover }) {
           </div>
         </div>
         {notice && <p className="form-error" role="alert">{notice}</p>}
-        {data && !data.canCheckout && !data.discountError && <p className="text-brand-dark-red">Update the unavailable items in your cart before placing the order.</p>}
+        {data?.lines.some((line) => !line.available) && <p className="text-brand-dark-red">Update the unavailable items in your cart before placing the order.</p>}
         <div className="flex flex-wrap gap-3">
           <button type="submit" className="button button-red" disabled={submitting || !data?.canCheckout}>
             {submitting ? 'Placing order…' : 'Place order'}
@@ -210,12 +210,18 @@ function ResumeCheckout({ checkoutKey, user, legacyKey, onReceipt, onRecover }) 
   return <CheckoutForm user={user} legacyKey={legacyKey} onReceipt={onReceipt} onRecover={onRecover} />
 }
 
-export default function Checkout() {
-  const { user } = useAuth()
+function CheckoutFlow({ user }) {
   const { checkoutKey, finishCheckout } = useCart()
   const navigate = useNavigate()
   const [legacyKey] = useState(() => savedCheckout(user.id))
-  const [recoverKey, setRecoverKey] = useState(() => checkoutKey || legacyKey)
+  const [recovery, setRecovery] = useState(() => {
+    const key = checkoutKey || legacyKey
+    return key ? { key, attempt: 0 } : null
+  })
+
+  function recover(key) {
+    setRecovery((current) => ({ key, attempt: (current?.attempt ?? 0) + 1 }))
+  }
 
   const completing = useRef(false)
   async function complete(receipt, key) {
@@ -229,9 +235,16 @@ export default function Checkout() {
   return (
     <section>
       <div className="page-heading"><h1>Checkout</h1></div>
-      {recoverKey
-        ? <ResumeCheckout checkoutKey={recoverKey} user={user} legacyKey={legacyKey} onReceipt={complete} onRecover={setRecoverKey} />
-        : <CheckoutForm user={user} legacyKey={legacyKey} onReceipt={complete} onRecover={setRecoverKey} />}
+      {recovery
+        ? <ResumeCheckout key={`${recovery.key}-${recovery.attempt}`} checkoutKey={recovery.key} user={user} legacyKey={legacyKey} onReceipt={complete} onRecover={recover} />
+        : <CheckoutForm user={user} legacyKey={legacyKey} onReceipt={complete} onRecover={recover} />}
     </section>
   )
+}
+
+export default function Checkout() {
+  const { user } = useAuth()
+  const { ready } = useCart()
+  if (!ready) return <Loading label="Preparing your cart…" />
+  return <CheckoutFlow key={user.id} user={user} />
 }
