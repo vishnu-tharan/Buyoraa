@@ -13,6 +13,13 @@ function pageLink(params, page) {
   return `/products?${nextParams}`
 }
 
+function suggestionLink(params, suggestion) {
+  const nextParams = new URLSearchParams(params)
+  nextParams.set('q', suggestion)
+  nextParams.delete('page')
+  return `/products?${nextParams}`
+}
+
 function CatalogFilters({ params, setParams, categories }) {
   const [error, setError] = useState('')
   const [category, setCategory] = useState(params.get('category') || '')
@@ -107,8 +114,13 @@ export function Catalog() {
       {loading && <ProductGridSkeleton />}
       {error && <PageMessage error onRetry={retry}>{errorMessage(error, 'We couldn’t load the products.')}</PageMessage>}
       {data && data.products.length === 0 && (
-        <PageMessage linkTo={data.page > 1 ? pageLink(params, 1) : undefined} linkLabel="Go to first page">
+        <PageMessage linkTo={data.page > 1 && data.total > 0 ? pageLink(params, 1) : undefined} linkLabel="Go to first page">
           No products found.
+          {data.suggestion && (
+            <span className="mt-2 block">
+              Did you mean <Link className="text-link" to={suggestionLink(params, data.suggestion)}>{data.suggestion}</Link>?
+            </span>
+          )}
         </PageMessage>
       )}
       {data && data.products.length > 0 && (

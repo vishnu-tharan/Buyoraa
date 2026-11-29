@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import Category from '../models/Category.js'
 import Order from '../models/Order.js'
 import Product, { activeProducts, ProductReview } from '../models/Product.js'
-import { escapeSearch, readPage } from '../utils/query.js'
+import { escapeSearch, limitedEditDistance, readPage } from '../utils/query.js'
 
 const productSorts = {
   newest: { createdAt: -1, _id: -1 },
@@ -11,14 +11,51 @@ const productSorts = {
 }
 
 const relatedProductLimit = 4
+const wordPattern = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu
 const commonWords = new Set(
   'a an and are as at be by for from has have in is it of on or that the this to use with you your'.split(' '),
 )
 
+function normalizedWords(text) {
+  return text.normalize('NFKC').toLowerCase().match(wordPattern) ?? []
+}
+
 function productWords(text) {
   if (typeof text !== 'string') return new Set()
-  const words = text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? []
-  return new Set(words.filter((word) => word.length > 1 && /\p{L}/u.test(word) && !commonWords.has(word)))
+  return new Set(normalizedWords(text).filter((word) => word.length > 1 && /\p{L}/u.test(word) && !commonWords.has(word)))
+}
+
+async function findSearchSuggestion(search, filters) {
+  const words = normalizedWords(search)
+  const length = Array.from(words.join('')).length
+  if (length < 4 || !words.some((word) => /\p{L}/u.test(word))) return undefined
+
+  const normalized = words.join(' ')
+  const candidates = Product.find(filters).select('name').sort(productSorts.newest).lean().cursor()
+  const maxEdits = length < 8 ? 1 : 2
+  let bestDistance = maxEdits + 1
+  let suggestion
+  try {
+    for await (const { name } of candidates) {
+      if (typeof name !== 'string') continue
+      const parts = [...name.matchAll(wordPattern)]
+      for (let start = 0; start + words.length <= parts.length; start += 1) {
+        const last = parts[start + words.length - 1]
+        // Use the exact phrase from the catalog so clicking it works with normal name search.
+        const phrase = name.slice(parts[start].index, last.index + last[0].length)
+        if (phrase.length > 100 || phrase === search) continue
+        const candidate = normalizedWords(phrase).join(' ')
+        const distance = limitedEditDistance(normalized, candidate, bestDistance - 1)
+        if (distance >= bestDistance) continue
+        if (distance === 0) return phrase
+        bestDistance = distance
+        suggestion = phrase
+      }
+    }
+    return suggestion
+  } finally {
+    await candidates.close()
+  }
 }
 
 function productTerms({ name, description }) {
@@ -116,17 +153,10 @@ export async function listProducts(request, response) {
     return response.status(400).json({ message: 'Choose a valid product sort order.' })
   }
 
-  if (q !== undefined) {
-    if (typeof q !== 'string' || q.length > 100) {
-      return response.status(400).json({ message: 'Search must be at most 100 characters.' })
-    }
-
-    const search = q.trim()
-    if (search) {
-      const literalSearch = escapeSearch(search)
-      filters.name = { $regex: literalSearch, $options: 'i' }
-    }
+  if (q !== undefined && (typeof q !== 'string' || q.length > 100)) {
+    return response.status(400).json({ message: 'Search must be at most 100 characters.' })
   }
+  const search = q?.trim() ?? ''
 
   if (minPrice !== undefined || maxPrice !== undefined) {
     const minimum = minPrice === undefined ? 0 : priceInCents(minPrice)
@@ -160,17 +190,19 @@ export async function listProducts(request, response) {
     filters.category = selectedCategory._id
   }
 
+  const searchFilters = search ? { ...filters, name: { $regex: escapeSearch(search), $options: 'i' } } : filters
   const [products, total] = await Promise.all([
-    Product.find(filters)
+    Product.find(searchFilters)
       .populate('category', 'name slug')
       .sort(productSorts[sort])
       .skip((pageNumber - 1) * pageSize)
       .limit(pageSize)
       .lean(),
-    Product.countDocuments(filters),
+    Product.countDocuments(searchFilters),
   ])
 
-  response.json({ products: await ratedProducts(products), page: pageNumber, pageSize, total })
+  const suggestion = search && total === 0 ? await findSearchSuggestion(search, filters) : undefined
+  response.json({ products: await ratedProducts(products), page: pageNumber, pageSize, total, suggestion })
 }
 
 export async function recentProducts(request, response) {

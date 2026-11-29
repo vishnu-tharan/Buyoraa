@@ -8,6 +8,33 @@ export function escapeSearch(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+export function limitedEditDistance(source, target, limit) {
+  const from = Array.from(source)
+  const to = Array.from(target)
+  const overLimit = limit + 1
+  if (Math.abs(from.length - to.length) > limit) return overLimit
+
+  let previous = Array.from({ length: to.length + 1 }, (_, index) => index)
+  let beforePrevious
+  for (let row = 1; row <= from.length; row += 1) {
+    const current = Array(to.length + 1).fill(overLimit)
+    current[0] = row
+    // A path within the edit limit never strays farther than this from the diagonal.
+    const first = Math.max(1, row - limit)
+    const last = Math.min(to.length, row + limit)
+    for (let column = first; column <= last; column += 1) {
+      const substitution = from[row - 1] === to[column - 1] ? 0 : 1
+      current[column] = Math.min(current[column - 1] + 1, previous[column] + 1, previous[column - 1] + substitution)
+      if (row > 1 && column > 1 && from[row - 1] === to[column - 2] && from[row - 2] === to[column - 1]) {
+        current[column] = Math.min(current[column], beforePrevious[column - 2] + 1)
+      }
+    }
+    beforePrevious = previous
+    previous = current
+  }
+  return Math.min(previous[to.length], overLimit)
+}
+
 export const dayMs = 24 * 60 * 60 * 1000
 
 export function readSriLankaDate(value) {
