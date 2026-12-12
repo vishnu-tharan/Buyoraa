@@ -144,6 +144,58 @@ body {
 .nav-actions > :not(.account-nav-link) { flex: none; }
 .nav-actions [aria-current="page"] { color: var(--color-brand-red); }
 
+.notification-bell { position: relative; justify-content: center; width: 2rem; min-height: 2.6rem; }
+.notification-bell[aria-current="page"] { color: var(--color-brand-red); }
+.notification-bell span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  min-width: 1.1rem;
+  padding: 0.08rem 0.2rem;
+  border: 1px solid white;
+  border-radius: 999px;
+  background: var(--color-brand-red);
+  color: white;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.notifications { width: min(100%, 48rem); margin-inline: auto; }
+.notification-actions, .notification-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.notification-actions { margin-block: 1rem; }
+.notification-list {
+  margin-top: 1rem;
+  background: white;
+  border: 1px solid var(--color-brand-line);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.notification-row { padding: 1rem; border-inline-start: 4px solid transparent; }
+.notification-row + .notification-row { border-top: 1px solid var(--color-brand-line); }
+.notification-row[data-unread="true"] { background: #fffbf0; border-inline-start-color: var(--color-brand-red); }
+.notification-row a { display: flex; align-items: start; gap: 0.9rem; min-width: 0; flex: 1 1 17rem; }
+.notification-row a:hover strong { text-decoration: underline; }
+.notification-row button { margin-left: auto; min-height: 2rem; font-size: 0.875rem; }
+.notification-row time { font-size: 0.8rem; color: #65554f; }
+.notification-new { margin-left: 0.6rem; font-size: 0.75rem; color: var(--color-brand-dark-red); }
+.notification-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--color-brand-cream);
+  color: var(--color-brand-dark-red);
+  border-radius: 50%;
+}
+
 .cart-count {
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
@@ -968,6 +1020,8 @@ a.shopping-title:hover { color: var(--color-brand-red); text-decoration: underli
 }
 
 @media (max-width: 40rem) {
+  .store-nav .account-nav-name { display: none; }
+  .notifications .notification-actions button { padding-inline: 0.65rem; font-size: 0.85rem; }
   .shell { width: calc(100% - 2rem); }
   .store-main { padding-top: 1.15rem; }
   .store-hero, .product-detail, .cart-layout { grid-template-columns: 1fr; }
@@ -985,6 +1039,8 @@ a.shopping-title:hover { color: var(--color-brand-red); text-decoration: underli
 }
 
 @media (max-width: 23rem) {
+  .store-nav .nav-actions { gap: 0.35rem; }
+  .store-nav .notification-bell { width: 1.7rem; margin-right: 0.25rem; }
   .store-nav { column-gap: 0.55rem; }
   .store-nav .brand-link { gap: 0.4rem; font-size: 1.3rem; }
   .store-nav .brand-icon { width: 1.85rem; height: 1.85rem; }

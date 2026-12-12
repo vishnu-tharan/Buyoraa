@@ -5,6 +5,7 @@ import { api, errorMessage, useApi } from '../api.js'
 import { Loading, PageMessage, Pagination } from '../components/Feedback.jsx'
 import { formatPrice } from '../components/ProductGrid.jsx'
 import { AccountLink } from '../components/StoreLayout.jsx'
+import { NotificationBell } from '../components/Notifications.jsx'
 import { AdminOrdersTable } from './AdminOrders.jsx'
 
 const dateFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
@@ -67,6 +68,7 @@ export function AdminLayout() {
         </Link>
         <div className="admin-header-links">
           <Link to="/" className="text-link">View store</Link>
+          <NotificationBell admin />
           <AccountLink />
         </div>
       </header>

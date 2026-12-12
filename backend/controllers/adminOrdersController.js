@@ -5,6 +5,7 @@ import Order, { orderStatuses, returnStatuses } from '../models/Order.js'
 import User from '../models/User.js'
 import { dayMs, escapeSearch, readPage, readRupees, readSriLankaDate } from '../utils/query.js'
 import { allowedStatuses, changeOrderStatus } from './orderController.js'
+import { notify } from '../utils/notifications.js'
 
 const refundIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -159,10 +160,11 @@ export async function recordRefund(request, response) {
       actor: { user: request.user.id, name: request.user.name },
     })
     await order.save({ session, timestamps: false })
-    return { status: 201 }
+    return { status: 201, user: order.user }
   })
 
   if (result.message) return response.status(result.status).json({ message: result.message })
+  if (result.status === 201) notify([{ user: result.user, kind: 'refund', target: request.params.id, key: refundId }])
   response.sendStatus(result.status)
 }
 

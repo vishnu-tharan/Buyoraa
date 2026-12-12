@@ -34,6 +34,9 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+// Only index staff accounts for notification delivery.
+userSchema.index({ role: 1, _id: 1 }, { partialFilterExpression: { role: 'admin' } })
+
 const loginSessionSchema = new mongoose.Schema({
   _id: String,
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

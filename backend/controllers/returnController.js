@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import Order, { returnReasons } from '../models/Order.js'
+import { notify } from '../utils/notifications.js'
 
 // A return covers the whole order. Only receipt changes fulfillment or stock.
 const eligible = { orderStatus: 'delivered', paymentStatus: 'paid', paymentMethod: 'cash_on_delivery' }
@@ -30,7 +31,10 @@ export async function requestReturn(request, response) {
   // Conditional writes prevent duplicate requests and preserve legacy payment dates based on updatedAt.
   const result = await Order.updateOne({ ...owner, ...eligible, returnRequest: null },
     { $set: { returnRequest: entry } }, { runValidators: true, timestamps: false })
-  if (result.matchedCount) return response.sendStatus(201)
+  if (result.matchedCount) {
+    notify([{ staff: true, kind: 'return_requested', target: id }])
+    return response.sendStatus(201)
+  }
   const order = await Order.findOne(owner).select('returnRequest').lean()
   if (!order) return response.status(404).json({ message: 'Order not found.' })
   if (order.returnRequest?.reason === reason && order.returnRequest.details === entry.details) return response.sendStatus(200)
@@ -45,7 +49,7 @@ export async function reviewReturn(request, response) {
     return response.status(400).json({ message: 'Choose a decision and write a message for the customer in up to 500 characters.' })
   }
   const now = new Date()
-  const result = await Order.updateOne({
+  const result = await Order.findOneAndUpdate({
     _id: request.params.id, ...eligible, 'returnRequest.status': 'pending',
   }, { $set: {
     'returnRequest.status': status,
@@ -53,8 +57,11 @@ export async function reviewReturn(request, response) {
     'returnRequest.reviewedAt': now,
     'returnRequest.reviewedBy': { user: request.user.id, name: request.user.name },
     returnUpdate: { kind: status, at: now },
-  } }, { runValidators: true, timestamps: false })
-  if (result.matchedCount) return response.sendStatus(204)
+  } }, { runValidators: true, timestamps: false }).select('user').lean()
+  if (result) {
+    notify([{ user: result.user, kind: 'return_' + status, target: result._id }])
+    return response.sendStatus(204)
+  }
   if (!(await Order.exists({ _id: request.params.id }))) return response.status(404).json({ message: 'Order not found.' })
   response.status(409).json({ message: 'This order has no pending return request. Check the current decision.' })
 }

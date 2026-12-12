@@ -156,6 +156,7 @@ export function Account() {
       {error && <p className="form-error mb-4" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-3">
         <Link to="/orders" className="button button-red">My orders</Link>
+        <Link to="/notifications" className="button button-outline">Notifications</Link>
         {user.role === 'admin' && (
           <Link to="/admin" className="button button-red">
             <ShieldCheck size={18} aria-hidden="true" /> Admin area

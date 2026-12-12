@@ -1,7 +1,6 @@
-import { Bell, RotateCcw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router'
-import { api, errorMessage, useApi } from '../api.js'
+import { RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { api, errorMessage } from '../api.js'
 import { formatPrice } from './ProductGrid.jsx'
 
 export const returnLabels = {
@@ -15,62 +14,6 @@ const date = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: '
 export function ReturnBadge({ status }) {
   if (!status) return null
   return <span className="order-status-badge" data-status={status}>{returnLabels[status]}</span>
-}
-
-export function ReturnUpdates() {
-  const { data, previousData, retry } = useApi('/orders/return-updates')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const { pathname } = useLocation()
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') retry()
-    }, 60000)
-    window.addEventListener('focus', retry)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', retry)
-    }
-  }, [retry])
-
-  async function dismiss(order) {
-    setBusy(true)
-    setError('')
-    try {
-      await api.delete(`/orders/${order._id}/return-updates/${order.returnUpdate._id}`)
-      retry()
-    } catch {
-      setError('Could not dismiss this update. Please try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const updates = (data ?? previousData)?.orders
-  if (!updates?.length) return null
-  return (
-    <aside aria-label="Return updates" className="return-alert mb-4" role="status">
-      <Bell size={18} aria-hidden="true" />
-      <div className="grid flex-1 gap-2">
-        {updates.map((order) => {
-          const path = `/orders/${order._id}`
-          const kind = order.returnUpdate.kind
-          const number = '#' + order._id.slice(-8).toUpperCase()
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2" key={order._id}>
-              <Link className="text-link" to={path} reloadDocument={pathname === path}>
-                {kind === 'refund' ? 'Refund recorded' : returnLabels[kind]} · View order {number}
-              </Link>
-              <button type="button" className="text-sm underline" disabled={busy}
-                aria-label={`Dismiss update for order ${number}`} onClick={() => dismiss(order)}>Dismiss</button>
-            </div>
-          )
-        })}
-        {error && <p className="form-error" role="alert">{error}</p>}
-      </div>
-    </aside>
-  )
 }
 
 function ReturnForm({ orderId, reasons, admin, onSaved }) {

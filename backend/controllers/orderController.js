@@ -6,6 +6,7 @@ import Product, { activeProducts, StockChange } from '../models/Product.js'
 import User from '../models/User.js'
 import { readDeliveryDetails } from '../utils/address.js'
 import { calculateCart, validateCartItems } from './cartController.js'
+import { notify, stockEvents } from '../utils/notifications.js'
 
 const checkoutKeyPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const checkoutLimit = 5
@@ -44,7 +45,7 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
   const stockReason = returning ? 'return' : 'cancellation'
 
   try {
-    return await mongoose.connection.transaction(async (session) => {
+    const result = await mongoose.connection.transaction(async (session) => {
       const order = await Order.findOne(filter).select('+returnRestocked +statusHistory').session(session)
       if (!order) return { httpStatus: 404, message: 'Order not found.' }
       if (order.orderStatus === status) {
@@ -85,6 +86,10 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
       }
       await order.save({ session })
 
+      const events = [{ user: order.user, kind: status, target: order._id }]
+      if (customerId && status === 'cancelled') {
+        events.push({ staff: true, kind: 'customer_cancelled', target: order._id })
+      }
       if (status === 'cancelled' || (returning && restock)) {
         const changes = []
         for (const { product, quantity } of order.orderItems) {
@@ -92,15 +97,19 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
             { _id: product, stock: { $lte: Number.MAX_SAFE_INTEGER - quantity } },
             { $inc: { stock: quantity, __v: 1 } },
             { session, returnDocument: 'after' },
-          ).select('stock').lean()
+          ).select('name stock archived __v').lean()
           if (!restored) throw restockFailed
+          events.push(...stockEvents(restored, restored.stock - quantity))
           changes.push({ product, order: order._id, reason: stockReason, quantityChange: quantity, stockAfter: restored.stock })
         }
         await StockChange.insertMany(changes, { session })
       }
 
-      return { httpStatus: 204 }
+      return { httpStatus: 204, events }
     })
+    const { events, ...outcome } = result
+    if (events) notify(events)
+    return outcome
   } catch (error) {
     if (error !== restockFailed) throw error
     return { httpStatus: 409, message: `The ${stockReason} could not be saved because stock could not be restored.` }
@@ -189,6 +198,7 @@ export async function placeOrder(request, response) {
 
       const orderItems = []
       const changes = []
+      const events = []
       for (const { product, quantity } of quote.lines) {
         const updated = await Product.updateOne(
           { _id: product._id, stock: { $gte: quantity }, ...activeProducts },
@@ -196,9 +206,11 @@ export async function placeOrder(request, response) {
           { session },
         )
         if (updated.modifiedCount !== 1) throw stockChanged
+        const stockAfter = product.stock - quantity
+        events.push(...stockEvents({ ...product, stock: stockAfter, __v: (product.__v ?? 0) + 1 }, product.stock))
 
         orderItems.push({ product: product._id, name: product.name, price: product.price, quantity })
-        changes.push({ product: product._id, reason: 'order', quantityChange: -quantity, stockAfter: product.stock - quantity })
+        changes.push({ product: product._id, reason: 'order', quantityChange: -quantity, stockAfter })
       }
 
       const [order] = await Order.create([{
@@ -211,7 +223,8 @@ export async function placeOrder(request, response) {
       }], { session })
       await StockChange.insertMany(changes.map((change) => ({ ...change, order: order._id })), { session })
 
-      return { order, created: true }
+      events.push({ user, kind: 'placed', target: order._id }, { staff: true, kind: 'new_order', target: order._id })
+      return { order, created: true, events }
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } })
   } catch (error) {
     if (error instanceof CheckoutLimitError) {
@@ -238,6 +251,7 @@ export async function placeOrder(request, response) {
     })
   }
 
+  if (result.created) notify(result.events)
   response.status(result.created ? 201 : 200).json({ receipt: orderReceipt(result.order) })
 }
 

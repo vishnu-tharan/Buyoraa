@@ -12,6 +12,7 @@ import adminRoutes from './routes/adminRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 import catalogRoutes from './routes/catalogRoutes.js'
 import orderRoutes from './routes/orderRoutes.js'
+import notificationRoutes from './routes/notificationRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import wishlistRoutes from './routes/wishlistRoutes.js'
 
@@ -64,6 +65,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/admin', adminRoutes)
 app.post('/api/cart/quote', quoteCart)
 app.use('/api/orders', orderRoutes)
+app.use('/api/notifications', notificationRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/wishlist', wishlistRoutes)
 app.use('/api', catalogRoutes)

@@ -45,7 +45,7 @@ async function calculateDiscount(code, subtotal, session, hasAvailable) {
 export async function calculateCart(items, session = null, code = '') {
   const productIds = items.map(({ productId }) => productId)
   const products = await Product.find({ _id: { $in: productIds }, ...activeProducts })
-    .select('name price stock images')
+    .select(session ? 'name price stock __v' : 'name price stock images')
     .session(session)
     .lean()
   const byId = new Map(products.map((product) => [String(product._id), product]))

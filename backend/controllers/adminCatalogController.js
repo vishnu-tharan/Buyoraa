@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import Category from '../models/Category.js'
 import Product, { activeProducts, restockStockLimit, StockChange } from '../models/Product.js'
 import { escapeSearch, readPage } from '../utils/query.js'
+import { notify, stockEvents } from '../utils/notifications.js'
 
 function readText(value) {
   return typeof value === 'string' ? value.trim() : ''
@@ -162,9 +163,10 @@ export async function saveProduct(request, response) {
       }).save({ session })
     }
 
-    return { product, status: id ? 200 : 201 }
+    return { product, status: id ? 200 : 201, previousStock: id ? previousStock : null }
   })
 
+  if (result.product) notify(stockEvents(result.product, result.previousStock))
   response.status(result.status).json(result.message ? { message: result.message } : { product: result.product })
 }
 
@@ -186,7 +188,7 @@ export async function restoreProduct(request, response) {
   }
 
   const result = await mongoose.connection.transaction(async (session) => {
-    const product = await Product.findById(id).select('archived category __v').session(session).lean()
+    const product = await Product.findById(id).select('archived category __v name stock').session(session).lean()
     if (!product) return { status: 404, message: 'Product not found.' }
 
     const currentVersion = product.__v ?? 0
@@ -202,10 +204,12 @@ export async function restoreProduct(request, response) {
     }
 
     await Product.updateOne({ _id: id }, { $set: { archived: false, category }, $inc: { __v: 1 } }, { session })
-    return { status: 204 }
+    const active = { ...product, archived: false, __v: currentVersion + 1 }
+    return { status: 204, events: stockEvents(active, product.stock ? 0 : null) }
   })
 
   if (result.message) return response.status(result.status).json({ message: result.message })
+  if (result.events) notify(result.events)
   response.sendStatus(result.status)
 }
 

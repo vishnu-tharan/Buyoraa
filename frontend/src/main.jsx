@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { AuthProvider } from './AuthContext.jsx'
 import { CartProvider } from './CartContext.jsx'
 import { WishlistProvider } from './components/ProductGrid.jsx'
+import { NotificationProvider } from './components/Notifications.jsx'
 import './index.css'
 
 createRoot(document.getElementById('root')).render(
@@ -12,7 +13,9 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <WishlistProvider><App /></WishlistProvider>
+          <WishlistProvider>
+            <NotificationProvider><App /></NotificationProvider>
+          </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -125,7 +125,17 @@ Customers can correct the recipient, address, phone number, or delivery instruct
 4. For a paid return, refund the customer outside Buyora, then enter the amount, date and reason in **Refund records**. Multiple partial refunds are supported up to the original payment. Recording a refund does not transfer money.
 5. Customers can check the decision, return progress and refund history in **My orders**. Paid orders keep their printable receipt after return. Customers see refund dates and amounts. Staff notes, reviewer identity and internal refund reasons stay private.
 
-Signed-in shoppers see the latest undismissed update for each order, up to five at a time. Updates refresh when the storefront opens, regains focus, or stays visible for a minute. Older orders need no data migration.
+## In-app notifications
+
+Open the bell in the store or admin header, or choose **My account → Notifications**. Each signed-in user has a private inbox. Open an update to visit its order or product, mark an individual update as read, or use **Mark all as read** on the newest page. **Older** and **Newer** move through ten updates at a time. Times use Sri Lanka time.
+
+- Shoppers get order placement, confirmation, shipping, delivery, failed delivery, cancellation, return decision, return receipt and refund updates. **Notify me when in stock** subscribes a shopper to restocks of that product. Saving a wishlist item alone does not subscribe them.
+- Admins also get new orders, customer cancellations, return requests and stock alerts. A drop from above five to one through five units triggers a low-stock alert. Selling out triggers a separate alert. An admin's read status is independent of other admins.
+- The bell checks the unread count at most once a minute automatically, showing **99+** for 100 or more. Automatic checks pause in hidden, unfocused or offline tabs and after two minutes without activity. **Refresh** checks immediately. The bell replaces the separate return notification banner.
+- The inbox starts with new events after deployment. MongoDB removes notification documents after 30 days using a TTL index. Expired alerts disappear from the inbox even if database cleanup is still running. Orders, refund records and stock history are kept separately.
+- Notifications are saved after a successful store action. If the notification write fails, the action still stands and the alert may be missing. Check the order or product for its current status.
+
+The existing API and MongoDB connection handle notifications. No extra worker, scheduled task, external service or environment variable is required. Mongoose creates the collection and indexes at startup with the same permissions as the existing models.
 
 ## Use the admin dashboard
 
@@ -161,7 +171,9 @@ Use **Admin → Sales report** to see orders placed, paid orders, collections, r
 
 ## Verify the app
 
-Run `npm.cmd test --prefix backend` for the unit tests. To include the return and refund API tests, start a local MongoDB replica set for testing and set `$env:BUYORA_TEST_PORT = '27018'` in PowerShell before running the same command. Substitute your test port. These tests use a new, randomly named database on the local instance and remove it afterwards. They ignore the store's database settings.
+Run `npm.cmd test --prefix backend` for the unit tests. To include the order, return and notification API tests, start a local MongoDB replica set for testing and set `$env:BUYORA_TEST_PORT = '27018'` in PowerShell before running the same command. Substitute your test port. These tests use a new, randomly named database on the local instance and remove it afterwards. They ignore the store's database settings.
+
+Run `node --test frontend/tests/notificationPolling.test.js` from the project root to check the polling interval, idle and background behavior, and cleanup on sign-out.
 
 | Area | What to check |
 | --- | --- |
@@ -171,6 +183,7 @@ Run `npm.cmd test --prefix backend` for the unit tests. To include the return an
 | Cart and wishlist | Add products in two tabs and check both carts update. Sign in with a guest cart. If the merge reaches 50 products or 99 units of one product, check the remaining quantities under **Items waiting to be added**. Sign out and verify that the local cart and recently viewed list are cleared. Save a product to the wishlist, reload its product page, and remove it there. |
 | Checkout | Verify checkout selects the default address and keeps typed details if a cart check fails. Open the same checkout in two tabs and verify that submitting both creates one Cash on Delivery order. Check the order and its progress in **My orders**. |
 | Returns | Request a return as a buyer, review it as an admin, and check the buyer sees the decision. Verify stock changes only on receipt with restocking selected. Record a partial refund and check the history, receipt and net sales. Reject a different request and confirm it cannot be marked returned. |
+| Notifications | Sign in as a shopper and an admin in separate browser profiles. Place a test order, check both bells, confirm the order and open the confirmation as the buyer. Check that marking all as read affects only the current account. Follow a sold-out product, restock it, then check its link in the shopper's inbox. |
 | Admin products | Archive a product and verify it disappears from the storefront. Restore it from **Archived** and check that stock and history are preserved. Try restoring a product whose original category was deleted. |
 | Admin | Search and filter orders, print a packing slip, and check stock history after a cancellation or restocked return. Verify that marking delivery failed leaves stock reserved. Try the admin URL using a customer account. |
 | Build | From the project root, run `npm.cmd run build --prefix frontend`. With the development API running and Vite stopped, use `npm.cmd run preview --prefix frontend`. |

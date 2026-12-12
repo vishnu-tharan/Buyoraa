@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { SessionError, useAuth } from './AuthContext.jsx'
 import { Loading, PageMessage } from './components/Feedback.jsx'
 import StoreLayout from './components/StoreLayout.jsx'
+import { Notifications } from './components/Notifications.jsx'
 import { Account, AuthForm } from './pages/Account.jsx'
 import AdminOverview, { AdminDiscounts, AdminLayout, AdminSalesReport, AdminUsers } from './pages/Admin.jsx'
 import AdminCategories from './pages/AdminCategories.jsx'
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="register" element={<AuthForm key="register" registerMode />} />
         <Route element={<ProtectedRoute />}>
           <Route path="account" element={<Account />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="wishlist" element={<Wishlist />} />
           <Route path="checkout" element={<Checkout />} />
           <Route path="orders" element={<Orders />} />
@@ -60,6 +62,7 @@ export default function App() {
       <Route element={<ProtectedRoute adminOnly />}>
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<AdminOverview />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="products" element={<AdminProducts />} />
           <Route path="products/new" element={<AdminProductForm />} />
           <Route path="products/:id" element={<AdminProductForm />} />
