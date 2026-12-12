@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import mongoose from 'mongoose'
-import Order, { getDeliveryEstimate, orderStatuses, readDiscountCode } from '../models/Order.js'
+import Order, { getDeliveryEstimate, orderStatuses, readDiscountCode, returnReasons } from '../models/Order.js'
+import { customerOrder } from './returnController.js'
 import Product, { activeProducts, StockChange } from '../models/Product.js'
 import User from '../models/User.js'
 import { readDeliveryDetails } from '../utils/address.js'
@@ -29,6 +30,13 @@ export const nextStatuses = {
   cancelled: [],
 }
 
+export function allowedStatuses(order) {
+  const next = nextStatuses[order.orderStatus] ?? []
+  return order.returnRequest && order.returnRequest.status !== 'approved'
+    ? next.filter((status) => status !== 'returned')
+    : next
+}
+
 export async function changeOrderStatus({ orderId, status, actor, customerId, restock }) {
   const filter = { _id: orderId }
   if (customerId) filter.user = customerId
@@ -49,7 +57,7 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
       if (customerId && (order.orderStatus !== 'pending' || order.paymentStatus !== 'pending')) {
         return { httpStatus: 409, message: 'You can only cancel an unpaid order while it is pending.' }
       }
-      if (!nextStatuses[order.orderStatus]?.includes(status)) {
+      if (!allowedStatuses(order).includes(status)) {
         return { httpStatus: 409, message: 'This order cannot move to that status. Reload it to see its current status.' }
       }
 
@@ -67,7 +75,14 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
         // Retain the legacy collection date when a later status changes updatedAt.
         order.paidAt = order.updatedAt ?? order.createdAt
       }
-      if (returning) order.returnRestocked = restock
+      if (returning) {
+        order.returnRestocked = restock
+        if (order.returnRequest) {
+          order.returnRequest.status = 'received'
+          order.returnRequest.receivedAt = changedAt
+        }
+        if (order.paymentStatus === 'paid') order.returnUpdate = { kind: 'received', at: changedAt }
+      }
       await order.save({ session })
 
       if (status === 'cancelled' || (returning && restock)) {
@@ -255,7 +270,7 @@ export async function listOrders(request, response) {
 
   const [orders, total] = await Promise.all([
     Order.find(filter)
-      .select('createdAt orderStatus paymentStatus totalAmount orderItems')
+      .select('createdAt orderStatus paymentStatus totalAmount orderItems returnRequest.status')
       .sort({ createdAt: -1, _id: -1 })
       .skip((pageNumber - 1) * pageSize)
       .limit(pageSize)
@@ -270,9 +285,9 @@ export async function orderDetails(request, response) {
     return response.status(400).json({ message: 'Enter a valid order ID.' })
   }
 
-  const order = await Order.findOne({ _id: request.params.id, user: request.user.id }).lean()
+  const order = await Order.findOne({ _id: request.params.id, user: request.user.id }).select('+refunds').lean()
   if (!order) return response.status(404).json({ message: 'Order not found.' })
-  response.json({ order })
+  response.json({ order: customerOrder(order), returnReasons })
 }
 
 export async function cancelOrder(request, response) {

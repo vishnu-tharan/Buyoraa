@@ -38,6 +38,26 @@ const orderActorSchema = new mongoose.Schema({
   name: { type: String, required: true, maxlength: 100 },
 }, { _id: false })
 
+export const returnReasons = ['Damaged item', 'Wrong item', 'Item not as described', 'Missing parts', 'Changed my mind', 'Other']
+export const returnStatuses = ['pending', 'approved', 'rejected', 'received']
+
+const returnRequestSchema = new mongoose.Schema({
+  status: { type: String, enum: returnStatuses, required: true },
+  reason: { type: String, enum: returnReasons, required: true },
+  details: { type: String, maxlength: 500 },
+  requestedAt: { type: Date, required: true },
+  reviewedAt: Date,
+  reviewedBy: orderActorSchema,
+  message: { type: String, maxlength: 500 },
+  receivedAt: Date,
+}, { _id: false })
+
+// One outstanding notification per order. Each new event replaces its ID.
+const returnUpdateSchema = new mongoose.Schema({
+  kind: { type: String, enum: ['approved', 'rejected', 'received', 'refund'], required: true },
+  at: { type: Date, required: true },
+})
+
 const orderStatusChangeSchema = new mongoose.Schema({
   from: { type: String, enum: orderStatuses, required: true },
   to: { type: String, enum: orderStatuses, required: true },
@@ -103,6 +123,8 @@ const orderSchema = new mongoose.Schema(
     adminNotes: { type: [adminNoteSchema], select: false, default: undefined },
     statusHistory: { type: [orderStatusChangeSchema], select: false, default: undefined },
     refunds: { type: [orderRefundSchema], select: false, default: undefined },
+    returnRequest: returnRequestSchema,
+    returnUpdate: { type: returnUpdateSchema, select: false },
     subtotal: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
     shippingFee: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
     discountCode: String,
@@ -128,6 +150,8 @@ orderSchema.index({ createdAt: -1, _id: -1 })
 orderSchema.index({ orderStatus: 1, createdAt: -1, _id: -1 })
 orderSchema.index({ paymentStatus: 1, paidAt: 1 })
 orderSchema.index({ 'refunds.refundedOn': 1 }, { sparse: true })
+orderSchema.index({ 'returnRequest.status': 1, createdAt: -1, _id: -1 }, { partialFilterExpression: { 'returnRequest.status': { $exists: true } } })
+orderSchema.index({ user: 1, 'returnUpdate.at': -1, _id: -1 }, { partialFilterExpression: { 'returnUpdate.at': { $exists: true } } })
 orderSchema.index(
   { user: 1, checkoutKey: 1 },
   { unique: true, partialFilterExpression: { checkoutKey: { $type: 'string' } } },

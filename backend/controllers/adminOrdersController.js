@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import mongoose from 'mongoose'
-import Order, { orderStatuses } from '../models/Order.js'
+import Order, { orderStatuses, returnStatuses } from '../models/Order.js'
 import User from '../models/User.js'
 import { dayMs, escapeSearch, readPage, readRupees, readSriLankaDate } from '../utils/query.js'
-import { changeOrderStatus, nextStatuses } from './orderController.js'
+import { allowedStatuses, changeOrderStatus } from './orderController.js'
 
 const refundIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -31,7 +31,10 @@ async function orderSearch(term) {
   return { $or: matches }
 }
 
-async function readOrderFilters({ status, q = '', from, to }) {
+async function readOrderFilters({ status, returnStatus, q = '', from, to }) {
+  if (returnStatus !== undefined && !returnStatuses.includes(returnStatus)) {
+    return { message: 'Choose a valid return request status.' }
+  }
   if (status !== undefined && !orderStatuses.includes(status)) {
     return { message: 'Choose a valid order status.' }
   }
@@ -46,6 +49,7 @@ async function readOrderFilters({ status, q = '', from, to }) {
   }
 
   const filters = status ? { orderStatus: status } : {}
+  if (returnStatus) filters['returnRequest.status'] = returnStatus
   if (start || end) {
     filters.createdAt = {}
     if (start) filters.createdAt.$gte = start
@@ -58,7 +62,7 @@ async function readOrderFilters({ status, q = '', from, to }) {
 
 function orderListQuery(filters) {
   return Order.find(filters)
-    .select('user createdAt orderStatus paymentStatus totalAmount')
+    .select('user createdAt orderStatus paymentStatus totalAmount returnRequest.status')
     .sort({ createdAt: -1, _id: -1 })
     .lean()
 }
@@ -88,10 +92,10 @@ function csvCell(value) {
 async function* orderCsv(filters) {
   const cursor = orderListQuery(filters).populate('user', 'name').cursor({ batchSize: 100 })
   try {
-    yield '\uFEFFOrder ID,Customer,Placed (UTC),Order status,Payment status,Total (LKR)\r\n'
+    yield '\uFEFFOrder ID,Customer,Placed (UTC),Order status,Payment status,Total (LKR),Return request\r\n'
     for await (const order of cursor) {
       const row = [order._id, order.user?.name, order.createdAt.toISOString(), order.orderStatus,
-        order.paymentStatus, (order.totalAmount / 100).toFixed(2)]
+        order.paymentStatus, (order.totalAmount / 100).toFixed(2), order.returnRequest?.status]
       yield `${row.map(csvCell).join(',')}\r\n`
     }
   } finally {
@@ -114,7 +118,7 @@ export async function exportAdminOrders(request, response) {
 export async function adminOrder(request, response) {
   const order = await Order.findById(request.params.id).select('+returnRestocked +adminNotes +statusHistory +refunds').populate('user', 'name email').lean()
   if (!order) return response.status(404).json({ message: 'Order not found.' })
-  response.json({ order, allowedStatuses: nextStatuses[order.orderStatus] })
+  response.json({ order, allowedStatuses: allowedStatuses(order) })
 }
 
 export async function recordRefund(request, response) {
@@ -149,6 +153,7 @@ export async function recordRefund(request, response) {
       return { status: 409, message: 'The refund exceeds the remaining amount paid for this order.' }
     }
     order.refunds ??= []
+    order.returnUpdate = { kind: 'refund', at: new Date() }
     order.refunds.push({
       _id: refundId, amount, refundedOn: date, reason, recordedAt: new Date(),
       actor: { user: request.user.id, name: request.user.name },

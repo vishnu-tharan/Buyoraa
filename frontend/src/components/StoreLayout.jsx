@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../AuthContext.jsx'
 import { useCart } from '../CartContext.jsx'
 import { isBackInStock, useWishlist } from './ProductGrid.jsx'
+import { ReturnUpdates } from './Returns.jsx'
 
 export function BrandLink() {
   return (
@@ -102,6 +103,7 @@ function Footer() {
 export default function StoreLayout() {
   const location = useLocation()
   const { pending } = useCart()
+  const { user } = useAuth()
 
   useEffect(() => {
     if (location.hash === '#categories') {
@@ -117,6 +119,7 @@ export default function StoreLayout() {
     <div className="store-layout">
       <Navbar />
       <main className="shell store-main">
+        {user && <ReturnUpdates key={user.id} />}
         {pending.length > 0 && location.pathname !== '/cart' && (
           <p className="checkout-panel mb-4" role="status">
             Some guest cart items exceeded your cart limits. <Link className="text-link" to="/cart">Review items</Link>

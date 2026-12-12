@@ -66,11 +66,12 @@ export async function adminOverview(request, response) {
   const today = Math.floor((Date.now() + colomboOffsetMs) / dayMs) * dayMs
   const firstDay = today - 6 * dayMs
   const lowStock = { ...activeProducts, stock: { $lte: restockStockLimit } }
-  const [productCount, customerCount, orderCount, pendingOrderCount, collected, recentOrders, lowStockCount, lowStockProducts] = await Promise.all([
+  const [productCount, customerCount, orderCount, pendingOrderCount, pendingReturnCount, collected, recentOrders, lowStockCount, lowStockProducts] = await Promise.all([
     Product.countDocuments(activeProducts),
     User.countDocuments({ role: 'customer' }),
     Order.countDocuments(),
     Order.countDocuments({ orderStatus: 'pending' }),
+    Order.countDocuments({ 'returnRequest.status': 'pending' }),
     Order.aggregate([
       { $match: collectedOrders },
       { $facet: {
@@ -86,7 +87,7 @@ export async function adminOverview(request, response) {
       } },
     ]),
     Order.find()
-      .select('user createdAt orderStatus totalAmount')
+      .select('user createdAt orderStatus totalAmount returnRequest.status')
       .populate('user', 'name')
       .sort({ createdAt: -1, _id: -1 })
       .limit(5)
@@ -101,7 +102,7 @@ export async function adminOverview(request, response) {
     return { date, revenue: dailyTotals.get(date) ?? 0 }
   })
   response.json({
-    productCount, customerCount, orderCount, pendingOrderCount, revenue: collected[0]?.total[0]?.revenue ?? 0,
+    productCount, customerCount, orderCount, pendingOrderCount, pendingReturnCount, revenue: collected[0]?.total[0]?.revenue ?? 0,
     recentOrders, lowStockCount, lowStockProducts, sales,
   })
 }

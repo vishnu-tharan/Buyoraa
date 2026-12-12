@@ -184,6 +184,11 @@ export default function AdminOverview() {
       {error && <PageMessage error onRetry={retry}>{errorMessage(error, 'We couldn’t load the dashboard.')}</PageMessage>}
       {data && (
         <div className="admin-dashboard">
+          {data.pendingReturnCount > 0 && (
+            <Link to="/admin/orders?returnStatus=pending" className="return-alert text-link">
+              Review return requests ({data.pendingReturnCount})
+            </Link>
+          )}
           <div className="admin-task-grid">
             <PendingOrders count={data.pendingOrderCount} />
             <RestockNotice count={data.lowStockCount} products={data.lowStockProducts} />

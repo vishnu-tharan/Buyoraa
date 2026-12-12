@@ -4,6 +4,7 @@ import { api, errorMessage, useApi } from '../api.js'
 import { Loading, PageMessage, Pagination } from '../components/Feedback.jsx'
 import OrderSummary, { orderPaymentLabel, orderStatusLabels, OrderStatusBadge } from '../components/OrderSummary.jsx'
 import { formatPrice } from '../components/ProductGrid.jsx'
+import Returns, { ReturnBadge, returnLabels } from '../components/Returns.jsx'
 
 const dateFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const dateTimeFormat = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Colombo' })
@@ -34,7 +35,10 @@ export function AdminOrdersTable({ orders, selection }) {
               <td><Link className="text-link" to={`/admin/orders/${order._id}`}>{orderNumber(order._id)}</Link></td>
               <td>{order.user?.name ?? 'Customer unavailable'}</td>
               <td>{dateFormat.format(new Date(order.createdAt))}</td>
-              <td><OrderStatusBadge status={order.orderStatus} /></td>
+              <td><div className="flex flex-wrap gap-1">
+                <OrderStatusBadge status={order.orderStatus} />
+                <ReturnBadge status={order.returnRequest?.status} />
+              </div></td>
               <td>{formatPrice(order.totalAmount)}</td>
             </tr>
           ))}
@@ -110,6 +114,7 @@ export function AdminOrders() {
   const [exportError, setExportError] = useState('')
   const search = params.get('q') ?? ''
   const status = params.get('status') ?? ''
+  const returnStatus = params.get('returnStatus') ?? ''
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
   const exportParams = new URLSearchParams(params)
@@ -165,7 +170,7 @@ export function AdminOrders() {
         )}
       </div>
       {exportError && <p className="form-error mb-4" role="alert">{exportError}</p>}
-      <form className="admin-search admin-list-filters" aria-label="Order filters" key={JSON.stringify([search, status, from, to])} onSubmit={applyFilters}>
+      <form className="admin-search admin-list-filters" aria-label="Order filters" key={JSON.stringify([search, status, returnStatus, from, to])} onSubmit={applyFilters}>
         <label>
           Search orders
           <input name="q" type="search" defaultValue={search} maxLength={100} placeholder="Order number, name, or phone" />
@@ -177,10 +182,17 @@ export function AdminOrders() {
             {Object.entries(orderStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
           </select>
         </label>
+        <label>
+          Return request
+          <select name="returnStatus" defaultValue={returnStatus}>
+            <option value="">All orders</option>
+            {Object.entries(returnLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         <label>From date<input name="from" type="date" defaultValue={from} /></label>
         <label>To date<input name="to" type="date" defaultValue={to} /></label>
         <button className="button button-red" type="submit">Apply filters</button>
-        {(search || status || from || to) && <Link to="/admin/orders" className="text-link">Clear filters</Link>}
+        {(search || status || returnStatus || from || to) && <Link to="/admin/orders" className="text-link">Clear filters</Link>}
       </form>
       {loading && <Loading label="Loading orders…" />}
       {error && <PageMessage error onRetry={retry}>{errorMessage(error, 'We couldn’t load orders.')}</PageMessage>}
@@ -404,6 +416,9 @@ export function AdminOrderDetails() {
     const form = new FormData(event.currentTarget)
     const status = form.get('status')
     const restock = status === 'returned' ? form.get('restock') === 'yes' : undefined
+    if (status === 'returned' && !window.confirm(restock
+      ? 'Confirm all items have been received and can be added back to stock?'
+      : 'Confirm all items have been received without adding them back to stock?')) return
     setSaving(true)
     setNotice(null)
 
@@ -442,6 +457,10 @@ export function AdminOrderDetails() {
         )}
       </div>
       {notice && <p className={notice.error ? 'form-error mb-4' : 'mb-4'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+      <Returns key={id} order={order} admin onSaved={() => {
+        setNotice(null)
+        retry()
+      }} />
       <div className="cart-layout">
         <div className="checkout-panel">
           <h2>Customer</h2>

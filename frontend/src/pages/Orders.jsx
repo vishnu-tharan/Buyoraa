@@ -7,6 +7,7 @@ import AddressFields, { collectAddress } from '../components/AddressFields.jsx'
 import { Loading, PageMessage, Pagination } from '../components/Feedback.jsx'
 import OrderSummary, { DeliveryEstimate, orderPaymentLabel, orderStatusLabels, OrderStatusBadge } from '../components/OrderSummary.jsx'
 import { formatPrice } from '../components/ProductGrid.jsx'
+import Returns, { ReturnBadge } from '../components/Returns.jsx'
 
 const orderDate = new Intl.DateTimeFormat('en-LK', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const deliverySteps = ['pending', 'confirmed', 'shipped', 'delivered']
@@ -92,7 +93,10 @@ export function Orders() {
                   <h2>Order #{order._id.slice(-8).toUpperCase()}</h2>
                   <p className="text-sm text-stone-600">{orderDate.format(new Date(order.createdAt))}</p>
                 </div>
-                <OrderStatusBadge status={order.orderStatus} />
+                <div className="flex flex-wrap gap-2">
+                  <OrderStatusBadge status={order.orderStatus} />
+                  <ReturnBadge status={order.returnRequest?.status} />
+                </div>
                 <span className="font-bold">{formatPrice(order.totalAmount)}</span>
               </Link>
             </li>
@@ -285,6 +289,15 @@ function Receipt({ order, orderNumber }) {
       <p>Delivery · {formatPrice(order.shippingFee)}</p>
       {order.discountAmount > 0 && <p>Discount ({order.discountCode}) · −{formatPrice(order.discountAmount)}</p>}
       <p><strong>Amount paid · {formatPrice(order.totalAmount)}</strong></p>
+      {order.refunds?.length > 0 && (
+        <>
+          <h2>Refund history</h2>
+          {order.refunds.map(({ amount, refundedOn }, index) => (
+            <p key={index}>{orderDate.format(new Date(refundedOn))} · {formatPrice(amount)}</p>
+          ))}
+          <p><strong>Total refunded · {formatPrice(order.refunds.reduce((sum, entry) => sum + entry.amount, 0))}</strong></p>
+        </>
+      )}
     </article>
   )
 }
@@ -312,7 +325,7 @@ function OrderPage({ confirmation = false }) {
   const cancelled = order.orderStatus === 'cancelled'
   const paymentLabel = orderPaymentLabel(order)
   const canCancel = order.orderStatus === 'pending' && order.paymentStatus === 'pending'
-  const canPrintReceipt = order.orderStatus === 'delivered' && order.paymentStatus === 'paid'
+  const canPrintReceipt = ['delivered', 'returned'].includes(order.orderStatus) && order.paymentStatus === 'paid'
   const cancellationNotice = cancellation?.id === id ? cancellation : null
   const cancellationError = cancellationNotice?.error && !cancelled
 
@@ -353,6 +366,7 @@ function OrderPage({ confirmation = false }) {
         {canPrintReceipt && <button type="button" className="button button-outline mt-3" onClick={() => window.print()}>Print receipt</button>}
       </div>
       <div className="mb-5"><BuyAgain key={order._id} orderItems={order.orderItems} /></div>
+      <Returns key={order._id} order={order} reasons={data.returnReasons} onSaved={retry} />
       <div className="cart-layout">
         <div className="checkout-panel">
           <h2>Order status</h2>

@@ -117,6 +117,16 @@ Product pages show up to four in-stock products from the same category, with the
 
 Customers can correct the recipient, address, phone number, or delivery instructions on an unpaid pending order. Admin confirmation locks those details.
 
+## Returns and refunds
+
+1. In **My orders**, open a paid, delivered Cash on Delivery order and select **Request a return**. Choose a reason and add details. Each order supports one request covering all its items. Choosing **Other** requires an explanation.
+2. Admins can open **Review return requests** on the dashboard or use the **Return request** filter in **Admin → Orders**. Open an order, approve or reject the request, and enter a message the customer can see. Include return instructions when approving or a reason when rejecting. The decision is final.
+3. Approval leaves the order delivered and stock unchanged. After all items arrive, mark the order **Returned** and choose whether to restock all items. Pending and rejected requests block this step. Orders without a request still support manual returns, including failed deliveries.
+4. For a paid return, refund the customer outside Buyora, then enter the amount, date and reason in **Refund records**. Multiple partial refunds are supported up to the original payment. Recording a refund does not transfer money.
+5. Customers can check the decision, return progress and refund history in **My orders**. Paid orders keep their printable receipt after return. Customers see refund dates and amounts. Staff notes, reviewer identity and internal refund reasons stay private.
+
+Signed-in shoppers see the latest undismissed update for each order, up to five at a time. Updates refresh when the storefront opens, regains focus, or stays visible for a minute. Older orders need no data migration.
+
 ## Use the admin dashboard
 
 1. Register a separate account through the storefront.
@@ -151,6 +161,8 @@ Use **Admin → Sales report** to see orders placed, paid orders, collections, r
 
 ## Verify the app
 
+Run `npm.cmd test --prefix backend` for the unit tests. To include the return and refund API tests, start a local MongoDB replica set for testing and set `$env:BUYORA_TEST_PORT = '27018'` in PowerShell before running the same command. Substitute your test port. These tests use a new, randomly named database on the local instance and remove it afterwards. They ignore the store's database settings.
+
 | Area | What to check |
 | --- | --- |
 | Catalog | Search by name, combine category and price filters, sort prices, and open a product. Test a search that returns no results. |
@@ -158,6 +170,7 @@ Use **Admin → Sales report** to see orders placed, paid orders, collections, r
 | Account | Register and then sign in. Add, edit, or remove a delivery address. In **My account → Change password**, verify that the current device stays signed in and other sessions end. An expired session should prompt sign-in when you next open a protected page. |
 | Cart and wishlist | Add products in two tabs and check both carts update. Sign in with a guest cart. If the merge reaches 50 products or 99 units of one product, check the remaining quantities under **Items waiting to be added**. Sign out and verify that the local cart and recently viewed list are cleared. Save a product to the wishlist, reload its product page, and remove it there. |
 | Checkout | Verify checkout selects the default address and keeps typed details if a cart check fails. Open the same checkout in two tabs and verify that submitting both creates one Cash on Delivery order. Check the order and its progress in **My orders**. |
+| Returns | Request a return as a buyer, review it as an admin, and check the buyer sees the decision. Verify stock changes only on receipt with restocking selected. Record a partial refund and check the history, receipt and net sales. Reject a different request and confirm it cannot be marked returned. |
 | Admin products | Archive a product and verify it disappears from the storefront. Restore it from **Archived** and check that stock and history are preserved. Try restoring a product whose original category was deleted. |
 | Admin | Search and filter orders, print a packing slip, and check stock history after a cancellation or restocked return. Verify that marking delivery failed leaves stock reserved. Try the admin URL using a customer account. |
 | Build | From the project root, run `npm.cmd run build --prefix frontend`. With the development API running and Vite stopped, use `npm.cmd run preview --prefix frontend`. |

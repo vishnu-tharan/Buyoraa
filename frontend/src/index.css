@@ -559,6 +559,9 @@ a.product-card:hover, a.product-card:focus-visible { border-color: var(--color-b
 .order-status-badge[data-status="delivered"] { background: #d9f3e2; color: #216140; }
 .order-status-badge:is([data-status="cancelled"], [data-status="delivery_failed"]) { background: #fbe3e2; color: #8f191e; }
 .order-status-badge[data-status="returned"] { background: #eee5fa; color: #593887; }
+.order-status-badge[data-status="approved"] { background: #dcecff; color: #214b79; }
+.order-status-badge[data-status="rejected"] { background: #fbe3e2; color: #8f191e; }
+.order-status-badge[data-status="received"] { background: #d9f3e2; color: #216140; }
 
 .product-description { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -871,6 +874,17 @@ a.shopping-title:hover { color: var(--color-brand-red); text-decoration: underli
   min-width: 0;
   margin: 0;
 }
+
+.return-panel { margin-bottom: 1.25rem; }
+.return-panel h2 svg, .return-alert svg { color: var(--color-brand-red); }
+.return-panel .return-form { max-width: 36rem; margin-top: 0.75rem; }
+.return-alert, .return-reply {
+  padding: 0.85rem 1rem;
+  background: var(--color-brand-cream);
+  border-radius: 0.75rem;
+}
+.return-alert { display: flex; align-items: center; gap: 0.75rem; }
+.return-history { display: grid; gap: 0.4rem; max-width: 36rem; }
 
 .checkout-select {
   width: 100%;

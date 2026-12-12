@@ -10,7 +10,11 @@ export const orderStatusLabels = {
   cancelled: 'Cancelled',
 }
 
-export function orderPaymentLabel({ orderStatus, paymentStatus }) {
+export function orderPaymentLabel({ orderStatus, paymentStatus, refunds, totalAmount }) {
+  if (refunds?.length) {
+    const refunded = refunds.reduce((sum, refund) => sum + refund.amount, 0)
+    return refunded === totalAmount ? 'Fully refunded' : 'Partially refunded'
+  }
   if (paymentStatus === 'paid') return 'Payment paid'
   if (['cancelled', 'delivery_failed', 'returned'].includes(orderStatus)) return 'No payment due'
   return 'Payment pending'

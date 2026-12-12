@@ -10,6 +10,7 @@ import {
   addOrderNote, adminOrder, adminOrders, confirmOrders, exportAdminOrders, recordRefund, updateOrderStatus,
 } from '../controllers/adminOrdersController.js'
 import { requireAdmin, requireUser } from '../middleware/auth.js'
+import { reviewReturn } from '../controllers/returnController.js'
 
 const router = Router()
 
@@ -42,6 +43,7 @@ router.get('/orders/export', exportAdminOrders)
 router.post('/orders/confirm', confirmOrders)
 router.get('/orders/:id', adminOrder)
 router.patch('/orders/:id/status', updateOrderStatus)
+router.patch('/orders/:id/return-request', reviewReturn)
 router.post('/orders/:id/notes', addOrderNote)
 router.post('/orders/:id/refunds', recordRefund)
 
