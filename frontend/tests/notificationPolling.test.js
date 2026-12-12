@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { startNotificationPolling } from '../src/notificationPolling.js'
+import { startNotificationPolling, unreadChanged } from '../src/notificationPolling.js'
+
+test('an unchanged 99+ badge still signals new alerts without refreshing on identical polls', () => {
+  const capped = { count: 100, newestUnreadId: 'a' }
+  assert.equal(unreadChanged(null, capped), false)
+  assert.equal(unreadChanged(capped, { ...capped }), false)
+  assert.equal(unreadChanged(capped, { count: 100, newestUnreadId: 'b' }), true)
+  assert.equal(unreadChanged(capped, { count: 99, newestUnreadId: 'a' }), true)
+  assert.equal(unreadChanged(capped, { count: 0, newestUnreadId: null }), true)
+})
 
 test('only the active storefront polls and listeners stop at sign-out', (t) => {
   let now = 0

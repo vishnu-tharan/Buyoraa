@@ -1,6 +1,11 @@
 const interval = 60_000
 const idleAfter = 2 * interval
 
+export function unreadChanged(previous, current) {
+  return previous != null && current != null &&
+    (previous.count !== current.count || previous.newestUnreadId !== current.newestUnreadId)
+}
+
 // Only the focused, visible tab checks for updates. No requests while idle or offline.
 export function startNotificationPolling(refresh) {
   let lastActivity = Date.now()

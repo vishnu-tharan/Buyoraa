@@ -131,7 +131,8 @@ Open the bell in the store or admin header, or choose **My account → Notificat
 
 - Shoppers get order placement, confirmation, shipping, delivery, failed delivery, cancellation, return decision, return receipt and refund updates. **Notify me when in stock** subscribes a shopper to restocks of that product. Saving a wishlist item alone does not subscribe them.
 - Admins also get new orders, customer cancellations, return requests and stock alerts. A drop from above five to one through five units triggers a low-stock alert. Selling out triggers a separate alert. An admin's read status is independent of other admins.
-- The bell checks the unread count at most once a minute automatically, showing **99+** for 100 or more. Automatic checks pause in hidden, unfocused or offline tabs and after two minutes without activity. **Refresh** checks immediately. The bell replaces the separate return notification banner.
+- The bell checks the unread count and newest unread ID together once a minute while active. The first page updates for new alerts even when the badge stays at **99+**. Automatic checks pause in hidden, unfocused or offline tabs and after two minutes without activity. **Refresh** checks immediately.
+- Return and refund alerts use the same inbox as other updates. Orders keep their return decisions and refund records. The app ignores any old notification fields on existing orders.
 - The inbox starts with new events after deployment. MongoDB removes notification documents after 30 days using a TTL index. Expired alerts disappear from the inbox even if database cleanup is still running. Orders, refund records and stock history are kept separately.
 - Notifications are saved after a successful store action. If the notification write fails, the action still stands and the alert may be missing. Check the order or product for its current status.
 

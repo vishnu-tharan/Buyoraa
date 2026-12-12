@@ -117,7 +117,7 @@ export async function exportAdminOrders(request, response) {
 }
 
 export async function adminOrder(request, response) {
-  const order = await Order.findById(request.params.id).select('+returnRestocked +adminNotes +statusHistory +refunds').populate('user', 'name email').lean()
+  const order = await Order.findById(request.params.id).select('-returnUpdate +returnRestocked +adminNotes +statusHistory +refunds').populate('user', 'name email').lean()
   if (!order) return response.status(404).json({ message: 'Order not found.' })
   response.json({ order, allowedStatuses: allowedStatuses(order) })
 }
@@ -154,7 +154,6 @@ export async function recordRefund(request, response) {
       return { status: 409, message: 'The refund exceeds the remaining amount paid for this order.' }
     }
     order.refunds ??= []
-    order.returnUpdate = { kind: 'refund', at: new Date() }
     order.refunds.push({
       _id: refundId, amount, refundedOn: date, reason, recordedAt: new Date(),
       actor: { user: request.user.id, name: request.user.name },

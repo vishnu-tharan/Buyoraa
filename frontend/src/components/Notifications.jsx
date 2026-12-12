@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Link, NavLink } from 'react-router'
 import { api, errorMessage, useApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
-import { startNotificationPolling } from '../notificationPolling.js'
+import { startNotificationPolling, unreadChanged } from '../notificationPolling.js'
 import { Loading, PageMessage } from './Feedback.jsx'
 
 const Inbox = createContext(null)
@@ -33,7 +33,7 @@ export function NotificationProvider({ children }) {
 }
 
 function SignedInInbox({ children }) {
-  const [count, setCount] = useState(null)
+  const [summary, setSummary] = useState(null)
   const active = useRef(null)
   const refresh = useCallback(async () => {
     active.current?.abort()
@@ -42,8 +42,8 @@ function SignedInInbox({ children }) {
     try {
       const { data } = await api.get('/notifications/unread', { signal: controller.signal })
       if (!controller.signal.aborted) {
-        setCount(data.count)
-        return data.count
+        setSummary((current) => current && !unreadChanged(current, data) ? current : data)
+        return data
       }
     } catch {
       // Preserve the last count during a network interruption. History has its own retry action.
@@ -57,13 +57,14 @@ function SignedInInbox({ children }) {
     }
   }, [refresh])
 
-  return <Inbox.Provider value={{ count, refresh }}>{children}</Inbox.Provider>
+  return <Inbox.Provider value={{ summary, refresh }}>{children}</Inbox.Provider>
 }
 
 export function NotificationBell({ admin = false }) {
   const inbox = useContext(Inbox)
   if (!inbox) return null
-  const unread = inbox.count >= 100 ? '99+' : inbox.count
+  const count = inbox.summary?.count
+  const unread = count >= 100 ? '99+' : count
   return (
     <NavLink to={admin ? '/admin/notifications' : '/notifications'} className="account-link notification-bell"
       title="Notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
@@ -96,25 +97,25 @@ function NotificationItem({ item, onRead, busy }) {
 }
 
 export function Notifications() {
-  const { count, refresh } = useContext(Inbox)
+  const { summary, refresh } = useContext(Inbox)
   const [pages, setPages] = useState([])
   const before = pages.at(-1)
   const { data, previousData, error, loading, retry } = useApi('/notifications' + (before ? '?before=' + before : ''))
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
-  const previousCount = useRef(count)
+  const previousSummary = useRef(summary)
   const page = data ?? (loading ? previousData : null)
   const items = page?.notifications ?? []
 
   useEffect(() => {
-    if (!before && previousCount.current !== null && previousCount.current !== count) retry()
-    previousCount.current = count
-  }, [before, count, retry])
+    if (!before && unreadChanged(previousSummary.current, summary)) retry()
+    previousSummary.current = summary
+  }, [before, summary, retry])
 
   async function reload() {
-    // A changed badge already reloads the newest page through the effect above.
+    // The effect reloads page one only when the unread summary changes.
     const updated = await refresh()
-    if (before || count === null || updated == null || updated === count) retry()
+    if (before || !unreadChanged(summary, updated)) retry()
   }
 
   async function markRead(id) {
@@ -143,7 +144,7 @@ export function Notifications() {
           onClick={() => { setNotice(null); reload() }}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
         {!before && items.length > 0 && (
           <button className="button button-red" type="button" onClick={() => markRead()}
-            disabled={busy || loading || (!count && !items.some((item) => !item.read))}>
+            disabled={busy || loading || (!summary?.count && !items.some((item) => !item.read))}>
             <CheckCheck size={17} aria-hidden="true" />Mark all as read
           </button>
         )}

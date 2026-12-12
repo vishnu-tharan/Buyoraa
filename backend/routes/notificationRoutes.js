@@ -10,14 +10,20 @@ router.use(requireUser)
 
 function inbox(user) {
   // TTL cleanup is asynchronous. Hide expired items immediately and check current privileges.
-  const filter = { user: user.id, createdAt: { $gt: new Date(Date.now() - retentionSeconds * 1000) } }
+  const filter = { user: user._id, createdAt: { $gt: new Date(Date.now() - retentionSeconds * 1000) } }
   if (user.role !== 'admin') filter.staff = false
   return filter
 }
 
 router.get('/unread', async (request, response) => {
-  const count = await Notification.countDocuments({ ...inbox(request.user), read: false }).limit(100)
-  response.json({ count })
+  // Keep the badge count bounded. The newest ID still changes when the count is capped.
+  const [summary] = await Notification.aggregate([
+    { $match: { ...inbox(request.user), read: false } },
+    { $sort: { _id: -1 } },
+    { $limit: 100 },
+    { $group: { _id: null, count: { $sum: 1 }, newestUnreadId: { $first: '$_id' } } },
+  ])
+  response.json({ count: summary?.count ?? 0, newestUnreadId: summary?.newestUnreadId ?? null })
 })
 
 router.get('/', async (request, response) => {

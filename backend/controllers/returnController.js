@@ -56,7 +56,6 @@ export async function reviewReturn(request, response) {
     'returnRequest.message': message.trim(),
     'returnRequest.reviewedAt': now,
     'returnRequest.reviewedBy': { user: request.user.id, name: request.user.name },
-    returnUpdate: { kind: status, at: now },
   } }, { runValidators: true, timestamps: false }).select('user').lean()
   if (result) {
     notify([{ user: result.user, kind: 'return_' + status, target: result._id }])
@@ -64,21 +63,4 @@ export async function reviewReturn(request, response) {
   }
   if (!(await Order.exists({ _id: request.params.id }))) return response.status(404).json({ message: 'Order not found.' })
   response.status(409).json({ message: 'This order has no pending return request. Check the current decision.' })
-}
-
-export async function returnUpdates(request, response) {
-  const orders = await Order.find({ user: request.user.id, 'returnUpdate.at': { $exists: true } })
-    .select('_id returnUpdate').sort({ 'returnUpdate.at': -1, _id: -1 }).limit(5).lean()
-  response.json({ orders })
-}
-
-export async function dismissReturnUpdate(request, response) {
-  const { id, updateId } = request.params
-  if (![id, updateId].every((value) => mongoose.isObjectIdOrHexString(value))) {
-    return response.status(400).json({ message: 'Enter a valid order and notification ID.' })
-  }
-  // A stale tab must never dismiss a newer decision or refund.
-  await Order.updateOne({ _id: id, user: request.user.id, 'returnUpdate._id': updateId },
-    { $unset: { returnUpdate: 1 } }, { timestamps: false })
-  response.sendStatus(204)
 }

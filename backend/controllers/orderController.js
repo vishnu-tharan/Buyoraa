@@ -82,7 +82,6 @@ export async function changeOrderStatus({ orderId, status, actor, customerId, re
           order.returnRequest.status = 'received'
           order.returnRequest.receivedAt = changedAt
         }
-        if (order.paymentStatus === 'paid') order.returnUpdate = { kind: 'received', at: changedAt }
       }
       await order.save({ session })
 
@@ -299,7 +298,8 @@ export async function orderDetails(request, response) {
     return response.status(400).json({ message: 'Enter a valid order ID.' })
   }
 
-  const order = await Order.findOne({ _id: request.params.id, user: request.user.id }).select('+refunds').lean()
+  // Older orders may still contain a private alert from before the unified inbox.
+  const order = await Order.findOne({ _id: request.params.id, user: request.user.id }).select('-returnUpdate +refunds').lean()
   if (!order) return response.status(404).json({ message: 'Order not found.' })
   response.json({ order: customerOrder(order), returnReasons })
 }

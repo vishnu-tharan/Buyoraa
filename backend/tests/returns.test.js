@@ -90,7 +90,6 @@ test('orders, returns and notifications with MongoDB transactions', { skip: !por
   const approve = { status: 'approved', message: 'Please bring the order to our shop.' }
   const receive = { status: 'returned', restock: true }
   const refund = { amount: '500', refundedOn: '2025-01-03', reason: 'internal', refundId: randomUUID() }
-  const updates = '/orders/return-updates'
 
   async function waitForAlerts(filter, count) {
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -136,9 +135,10 @@ test('orders, returns and notifications with MongoDB transactions', { skip: !por
     assert.deepEqual(decisions.map((r) => r.status).sort(), [204, 409])
     assert.equal((await Product.findById(product.id)).stock, 3)
     assert.equal((await admin.call('POST', staff + '/refunds', refund)).status, 409)
-    const before = (await buyer.get(updates)).orders.find((item) => item._id === order.id)
-    assert.equal(before.returnUpdate.kind, 'approved')
-    assert.deepEqual((await stranger.get(updates)).orders, [])
+    await waitForAlerts({ target: order.id, user: buyer.user.id, kind: 'return_approved' }, 1)
+    const approval = (await buyer.get('/notifications')).notifications.find((item) => item.target === order.id)
+    assert.equal(approval.kind, 'return_approved')
+    assert.deepEqual((await stranger.get('/notifications')).notifications, [])
     assert.equal((await stranger.call('GET', path)).status, 404)
     const receipts = await Promise.all([1, 2].map(() => admin.call('PATCH', staff + '/status', receive)))
     assert.deepEqual(receipts.map((r) => r.status), [204, 204])
@@ -157,16 +157,28 @@ test('orders, returns and notifications with MongoDB transactions', { skip: !por
     assert.equal(visible.returnUpdate, undefined)
     assert.deepEqual(visible.refunds.map((item) => item.amount), [50000, 85000])
     assert.deepEqual(Object.keys(visible.refunds[0]).sort(), ['amount', 'refundedOn'])
-    await buyer.call('DELETE', path + '/return-updates/' + before.returnUpdate._id)
-    const after = (await buyer.get(updates)).orders.find((item) => item._id === order.id)
-    assert.equal(after.returnUpdate.kind, 'refund')
-    assert.deepEqual(Object.keys(after).sort(), ['_id', 'returnUpdate'])
-    await buyer.call('DELETE', path + '/return-updates/' + after.returnUpdate._id)
-    assert.equal((await buyer.get(updates)).orders.some((item) => item._id === order.id), false)
+    assert.equal((await Order.collection.findOne({ _id: order._id })).returnUpdate, undefined)
     await waitForAlerts({ target: order.id, user: buyer.user.id }, 4)
+    assert.equal((await buyer.call('PATCH', '/notifications/' + approval._id + '/read')).status, 204)
     const history = (await buyer.get('/notifications')).notifications.filter((item) => item.target === order.id)
     assert.deepEqual(history.map((item) => item.kind).sort(), ['refund', 'refund', 'return_approved', 'returned'])
+    assert.deepEqual(history.filter((item) => item.read).map((item) => item._id), [approval._id])
     assert.ok(!JSON.stringify(history).includes('internal'))
+  })
+
+  await t.test('legacy return alerts stay private without changing existing order data', async () => {
+    const order = await createOrder({ checkoutKey: randomUUID(), checkoutFingerprint: 'private' })
+    const legacy = { kind: 'approved', at: new Date() }
+    await Order.collection.updateOne({ _id: order._id }, { $set: { returnUpdate: legacy } })
+    for (const path of ['/orders/', '/admin/orders/']) {
+      const { order: visible } = await (path === '/orders/' ? buyer : admin).get(path + order.id)
+      assert.equal(visible.returnUpdate, undefined)
+      assert.equal(visible.checkoutKey, undefined)
+      assert.equal(visible.checkoutFingerprint, undefined)
+      assert.equal(visible.totalAmount, order.totalAmount)
+    }
+    assert.deepEqual((await Order.collection.findOne({ _id: order._id })).returnUpdate, legacy)
+    assert.equal(await Notification.countDocuments({ target: order.id }), 0)
   })
 
   await t.test('a missing item rolls back the entire receipt, notification and stock change', async () => {
@@ -177,10 +189,11 @@ test('orders, returns and notifications with MongoDB transactions', { skip: !por
     await admin.call('PATCH', '/admin' + path + '/return-request', approve)
     const stock = (await Product.findById(product.id)).stock
     assert.equal((await admin.call('PATCH', '/admin' + path + '/status', receive)).status, 409)
-    const current = await Order.findById(order.id).select('+returnUpdate')
+    const current = await Order.collection.findOne({ _id: order._id })
     assert.equal(current.orderStatus, 'delivered')
     assert.equal(current.returnRequest.status, 'approved')
-    assert.equal(current.returnUpdate.kind, 'approved')
+    assert.equal(current.returnUpdate, undefined)
+    await waitForAlerts({ target: order.id, user: buyer.user.id, kind: 'return_approved' }, 1)
     assert.equal(await Notification.countDocuments({ target: order.id, kind: 'returned' }), 0)
     assert.equal((await Product.findById(product.id)).stock, stock)
     assert.equal(await StockChange.countDocuments({ order: order.id }), 0)
@@ -261,6 +274,25 @@ test('orders, returns and notifications with MongoDB transactions', { skip: !por
     assert.equal(log.mock.callCount(), 1)
     assert.equal((await Product.findById(product.id)).stock, before - 1)
     assert.equal(await Order.countDocuments({ user: shopper.user.id }), 1)
+  })
+
+  await t.test('the newest unread ID advances even when the badge count stays capped', async () => {
+    const viewer = await client('large-inbox')
+    const summary = () => viewer.get('/notifications/unread')
+    assert.deepEqual(await summary(), { count: 0, newestUnreadId: null })
+    const base = { user: viewer.user.id, staff: false, target: product.id, kind: 'back_in_stock', productName: 'Lamp' }
+    const entries = await Notification.insertMany(Array.from({ length: 100 }, (_, i) => ({ ...base, event: 'alert-' + i })))
+    assert.deepEqual(await summary(), { count: 100, newestUnreadId: entries.at(-1).id })
+    const next = await Notification.create({ ...base, event: 'alert-100' })
+    await Notification.create({ ...base, event: 'staff-only', staff: true })
+    await Notification.create({ ...base, event: 'other-user', user: buyer.user.id })
+    await Notification.create({ ...base, event: 'expired', createdAt: new Date(0) })
+    assert.deepEqual(await summary(), { count: 100, newestUnreadId: next.id })
+    assert.equal((await viewer.get('/notifications')).notifications[0]._id, next.id)
+    assert.equal((await viewer.call('PATCH', '/notifications/' + next.id + '/read')).status, 204)
+    assert.deepEqual(await summary(), { count: 100, newestUnreadId: entries.at(-1).id })
+    assert.equal((await viewer.call('PATCH', '/notifications/read-all', { through: next.id })).status, 204)
+    assert.deepEqual(await summary(), { count: 0, newestUnreadId: null })
   })
 
   await t.test('private inbox, TTL, pagination, role changes and marking a snapshot read', async () => {
